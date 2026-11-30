@@ -185,3 +185,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Report secur
 in [SECURITY.md](SECURITY.md). Bugs and ideas: [issues](https://github.com/connext-solutions/flowctl/issues).
 
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Contributors
+
+- [Le Vu Lam (@lam268)](https://github.com/lam268)
+- [Tuan Minh (@mark-nguyenn)](https://github.com/mark-nguyenn)
