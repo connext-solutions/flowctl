@@ -67,14 +67,32 @@ const statusHint = (status: number): string =>
   status === 401 || status === 403
     ? '; check the API key in the variable named by system1.apiKeyEnv'
     : status === 404
-      ? '; check system1.baseUrl (it must point at a /v1/systemone backend)'
+      ? '; check system1.baseUrl and system1.path (they must point at a System One backend)'
       : status === 429 || status >= 500
         ? '; System 1 is overloaded or down, try again later'
         : '';
 
+/**
+ * The System One answer inside a Cloudflare API envelope (`{ success: true, result: { answers, ... } }`), or the
+ * value itself when it is not one. A failed envelope is returned as it is, so the parser refuses it.
+ *
+ * @see docs/adr/0043-system1-path-and-workers-ai.md
+ * @internal
+ */
+export function unwrapEnvelope(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+  if (Object.hasOwn(raw, 'answers')) return raw;
+  const env = raw as { success?: unknown; result?: unknown };
+  return env.success === true && Object.hasOwn(raw, 'result')
+    ? env.result
+    : raw;
+}
+
 /** What a {@link JevDriver} is built from; `apiKey` is the value of the variable named by `system1.apiKeyEnv`. */
 export interface JevOptions {
   baseUrl: string;
+  /** The request path after `baseUrl`; `/v1/systemone` when absent (ADR 0043). */
+  path?: string;
   apiKey: string;
   model?: string;
   timeoutMs?: number;
@@ -125,7 +143,13 @@ export class JevDriver {
       throw new ConfigError(
         'system1.baseUrl is plain http to another machine, which would send the API key and page text unencrypted; use https (http is only for a System 1 on this machine)',
       );
-    this.#url = new URL(`${opts.baseUrl.replace(/\/$/, '')}/v1/systemone`);
+    this.#url = new URL(
+      `${opts.baseUrl.replace(/\/$/, '')}${opts.path ?? '/v1/systemone'}`,
+    );
+    if (this.#url.origin !== base.origin)
+      throw new ConfigError(
+        'system1.path must stay on the host of system1.baseUrl',
+      );
     this.#apiKey = opts.apiKey;
     this.#model = opts.model ?? 'jev-latest';
     this.#timeoutMs = opts.timeoutMs ?? 25_000;
@@ -212,7 +236,7 @@ export class JevDriver {
           `System 1 at ${shown} sent an answer larger than ${MAX_ANSWER_BYTES} bytes; check that system1.baseUrl is a Jev backend`,
         );
       try {
-        return JSON.parse(res.text) as unknown;
+        return unwrapEnvelope(JSON.parse(res.text) as unknown);
       } catch {
         throw new RunError(
           'system1_unreachable',

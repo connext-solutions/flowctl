@@ -74,6 +74,38 @@ const decide = (url: string) =>
     .catch((e: unknown) => e);
 const message = (e: unknown): string => (e instanceof Error ? e.message : '');
 
+describe('JevDriver on a Workers AI path (ADR 0043)', () => {
+  it('posts to the configured path and reads the answer inside a Cloudflare envelope', async () => {
+    const s1 = await serve((_req, res) =>
+      res.end(
+        JSON.stringify({
+          result: JSON.parse(ANSWER),
+          success: true,
+          errors: [],
+          messages: [],
+        }),
+      ),
+    );
+    const d = await new JevDriver({
+      baseUrl: `${s1.url}/client/v4/accounts/a1/ai/run`,
+      path: '/@cf/cloudflare/clef',
+      apiKey: 'k',
+      model: 'clef',
+    }).decide(input());
+    expect(d).toMatchObject({ model: 'm' });
+    expect(s1.hits).toEqual([
+      'POST /client/v4/accounts/a1/ai/run/@cf/cloudflare/clef',
+    ]);
+  });
+
+  it('refuses an envelope that does not say success', async () => {
+    const s1 = await serve((_req, res) =>
+      res.end(JSON.stringify({ result: JSON.parse(ANSWER), success: false })),
+    );
+    expect(await decide(s1.url)).toMatchObject({ kind: 'system1_unreachable' });
+  });
+});
+
 describe('JevDriver transport', () => {
   it('does not follow a redirect, and sends nothing to its location', async () => {
     const other = await serve((_req, res) => res.end(ANSWER));

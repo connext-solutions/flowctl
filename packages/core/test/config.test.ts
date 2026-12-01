@@ -38,11 +38,27 @@ describe('config', () => {
     );
     expect(c.system1).toEqual({
       baseUrl: 'https://api.typesafe.ai',
+      path: '/v1/systemone',
       apiKeyEnv: 'TYPESAFE_API_KEY',
       model: 'jev-latest',
       confidenceThreshold: 0.5,
       allowedEnvs: ['local', 'staging'],
     });
+  });
+
+  it('takes a Workers AI model path for system1, and refuses a path that could leave it', () => {
+    const s1 = (path: string) => ({
+      ...minimal,
+      system1: {
+        baseUrl: 'https://api.cloudflare.com/client/v4/accounts/a1/ai/run',
+        path,
+      },
+    });
+    expect(parseConfig(s1('/@cf/cloudflare/clef'), '/repo').system1?.path).toBe(
+      '/@cf/cloudflare/clef',
+    );
+    for (const bad of ['v1/systemone', '/../x', '/a/./b', '/a?b=1', '/a#b'])
+      expect(() => parseConfig(s1(bad), '/repo'), bad).toThrow(ConfigError);
   });
 
   it('rejects a defaultEnv that is not a key of envs', () => {

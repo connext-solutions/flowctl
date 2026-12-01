@@ -83,6 +83,7 @@ export function createDriver(
     throw new ConfigError(`Set ${s1.apiKeyEnv} to use System 1`);
   const d: Driver = new JevDriver({
     baseUrl: s1.baseUrl,
+    path: s1.path,
     apiKey,
     model: s1.model,
   });

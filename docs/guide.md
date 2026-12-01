@@ -49,6 +49,25 @@ target:                     # optional; every key can only narrow what the trust
     deny:  [/admin/**]      # added to the built-in deny list
 ```
 
+### System 1 on Cloudflare Clef (experimental)
+
+Cloudflare's [Clef](https://developers.cloudflare.com/ai/models/@cf/cloudflare/clef/) and Clef-flash are open-weight decision models that speak the same System One API as Jev. To explore with Clef on Workers AI, point `system1` at it and allow the host once (ADR 0043):
+
+```yaml
+system1:
+  baseUrl: https://api.cloudflare.com/client/v4/accounts/<account id>/ai/run
+  path: /@cf/cloudflare/clef        # or /@cf/cloudflare/clef-flash
+  model: clef                       # or clef-flash
+  apiKeyEnv: CLOUDFLARE_API_TOKEN   # a token with Workers AI access
+  allowedEnvs: [local, staging]
+```
+
+```bash
+npx flowctl trust add system1 api.cloudflare.com:443 CLOUDFLARE_API_TOKEN local staging
+```
+
+flowctl's prompts were tuned on Jev, so Clef has not been measured yet; replay never uses either.
+
 Every run also has a wall-clock budget, `target.budgets.wallClockMs` (10 minutes, the default and the maximum): when it runs out the run is stopped mid-step and ends `error: budget_exceeded`.
 
 ## The trust store

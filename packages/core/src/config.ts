@@ -41,6 +41,21 @@ const System1Schema = z
         hasNoCredentials,
         'put no user or password in the URL; the key comes from apiKeyEnv',
       ),
+    /**
+     * The path after `baseUrl` that takes System One requests: `/v1/systemone` for TypeSafe, or a Workers AI model
+     * path such as `/@cf/cloudflare/clef` (ADR 0043).
+     */
+    path: z
+      .string()
+      .regex(
+        /^\/[A-Za-z0-9@._~/-]*$/,
+        'system1.path starts with / and holds only letters, digits and @ . _ ~ / -',
+      )
+      .refine(
+        (p) => !p.split('/').some((s) => s === '.' || s === '..'),
+        'system1.path may not contain . or .. segments',
+      )
+      .default('/v1/systemone'),
     apiKeyEnv: z.string().default('TYPESAFE_API_KEY'),
     model: z.string().default('jev-latest'),
     confidenceThreshold: z.number().min(0).max(1).default(0.5),
