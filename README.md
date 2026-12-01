@@ -51,7 +51,7 @@ Use flowctl if you:
 - want tests that fail for real bugs, not because a model changed its mind;
 - want to run the same checks in CI for free.
 
-It is an **early preview (v0.3)**: it works and is tested, but commands may still change. Run it only on apps and
+It is an **early preview (v0.4)**: it works and is tested, but commands may still change. Run it only on apps and
 environments you are allowed to change.
 
 ## How it works
@@ -79,7 +79,7 @@ You need Node 22.12 or newer.
 **1. Install** (releases are on GitHub, not npm):
 
 ```bash
-npm install --save-dev https://github.com/connext-solutions/flowctl/releases/download/v0.3.2/flowctl-cli-0.3.2.tgz
+npm install --save-dev https://github.com/connext-solutions/flowctl/releases/download/v0.4.0/flowctl-cli-0.4.0.tgz
 npx playwright install chromium
 ```
 
