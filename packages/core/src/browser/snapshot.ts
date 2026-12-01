@@ -30,6 +30,11 @@ const ControlSchema = z.object({
   selected: z.string().optional(),
   expanded: z.string().optional(),
   options: z.array(z.string()).optional(),
+  /**
+   * For an editable field inside a form: `button` when the form has a submit button, `enter` when Enter is its
+   * only way to submit (issue #4).
+   */
+  form: z.enum(['button', 'enter']).optional(),
 });
 export type Control = z.infer<typeof ControlSchema>;
 export type ControlOp = Control['ops'][number];

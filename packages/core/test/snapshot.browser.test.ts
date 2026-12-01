@@ -28,6 +28,24 @@ const find = (s: PageSnapshot, name: string) =>
   s.controls.find((c) => c.name === name);
 
 describe('takeSnapshot', () => {
+  it('says whether a field is in a form with a submit button or one only Enter submits (issue #4)', async () => {
+    const page = await browser.newPage();
+    await page.setContent(`
+      <form><input aria-label="Việc"></form>
+      <form><input aria-label="Tên"><button>Tạo</button></form>
+      <form id="ext"><input aria-label="Mã"></form><button type="submit" form="ext">Gửi</button>
+      <form><input aria-label="Ghi chú"><button type="button">Xem</button></form>
+      <input aria-label="Ngoài form">`);
+    const s = await takeSnapshot(page);
+    expect(find(s, 'Việc')?.form).toBe('enter');
+    expect(find(s, 'Tên')?.form).toBe('button');
+    expect(find(s, 'Mã')?.form).toBe('button');
+    expect(find(s, 'Ghi chú')?.form).toBe('enter');
+    expect(find(s, 'Ngoài form')?.form).toBeUndefined();
+    expect(find(s, 'Tạo')?.form).toBeUndefined();
+    await page.close();
+  });
+
   it('names the exception when the snapshot script throws', async () => {
     const page = await browser.newPage();
     await page.setContent('<button>Gửi</button>');

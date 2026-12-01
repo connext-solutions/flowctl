@@ -36,7 +36,8 @@
             "CLICK",
             "TYPE_TEXT"
           ],
-          "role": "textbox"
+          "role": "textbox",
+          "form": "in a form with a submit button"
         },
         {
           "index": "3",
@@ -102,7 +103,8 @@
           "2": {
             "element": "[2] Tên ngày nghỉ*",
             "current_value": "",
-            "role": "textbox"
+            "role": "textbox",
+            "form": "in a form with a submit button"
           },
           "3": {
             "element": "[3] ",
@@ -130,7 +132,8 @@
           "2": {
             "element": "[2] Tên ngày nghỉ*",
             "current_value": "",
-            "role": "textbox"
+            "role": "textbox",
+            "form": "in a form with a submit button"
           },
           "4": {
             "element": "[4] Mật khẩu xác nhận",

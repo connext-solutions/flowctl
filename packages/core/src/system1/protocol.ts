@@ -64,11 +64,19 @@ export interface BuiltRequest {
 export const targetQuestion = (op: TargetOp): string =>
   `${op.toLowerCase()}_target`;
 
+/** How a field's form submits, in words System 1 reads (issue #4). */
+const FORM_TEXT = {
+  button: 'in a form with a submit button',
+  enter:
+    'in a form with no submit button: PRESS_ENTER in this field submits it',
+} as const;
+
 const states = (c: Control) => ({
   role: c.role,
   checked: c.checked,
   selected: c.selected,
   expanded: c.expanded,
+  form: c.form === undefined ? undefined : FORM_TEXT[c.form],
 });
 
 /**
