@@ -22,6 +22,7 @@ export const goldenPage: PageSnapshot = {
       role: 'textbox',
       name: 'Tên ngày nghỉ*',
       ops: ['CLICK', 'TYPE_TEXT'],
+      form: 'button',
       value: '',
     },
     {

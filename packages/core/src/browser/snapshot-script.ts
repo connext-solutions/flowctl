@@ -87,6 +87,9 @@ export const snapshotScript = (ignore: string[]): string => String.raw`(() => {
         e.isContentEditable || kind === 'combobox' ? e.innerText.trim() : '';
       c.ops.push('CLICK');
       if (editable) c.ops.push('TYPE_TEXT');
+      if (editable && e.form) c.form = [...e.form.elements].some((f) =>
+        (f.tagName === 'BUTTON' && (f.type === 'submit' || !f.getAttribute('type'))) ||
+        (f.tagName === 'INPUT' && ['submit', 'image'].includes(f.type))) ? 'button' : 'enter';
     }
     controls.push(c);
   }
