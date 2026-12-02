@@ -94,11 +94,12 @@ jobs:
         run: |
           set -euo pipefail
           v="${TAG#v}"
+          # "./" makes npm read a file; "npm/x.tgz" alone is taken as the GitHub repository npm/x.tgz.
           for p in core cli mcp; do
             if [ -n "$(npm view "@flowctl/$p@$v" version 2>/dev/null || true)" ]; then
               echo "@flowctl/$p@$v is already on npm; skipped"
             else
-              npx --yes "npm@${NPM_VERSION}" publish "npm/flowctl-$p-$v.tgz" --access public --provenance
+              npx --yes "npm@${NPM_VERSION}" publish "./npm/flowctl-$p-$v.tgz" --access public --provenance
             fi
           done
 
