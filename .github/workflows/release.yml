@@ -5,6 +5,8 @@ name: Release
 # tag whose commit is not on main, where every change was verified as a pull request. pack-release.mjs installs the
 # tarballs into an empty project and runs both bins before anything is published. The job holds contents: write,
 # so it restores no cache and runs no install scripts.
+# ADR 0044: the release also carries the MCP bundle (`.mcpb`) and its MCP Registry entry (`server.json`); a second
+# job, which can only start after the first one passed, publishes that entry with GitHub OIDC and holds no secret.
 on:
   push:
     tags: ['v*']
@@ -45,6 +47,10 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: node scripts/pack-release.mjs --version "${TAG#v}" --out release
+      - name: Build and smoke-test the MCP bundle
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/pack-mcpb.mjs --version "${TAG#v}" --out release
       - name: Publish the GitHub Release
         env:
           TAG: ${{ github.ref_name }}
@@ -52,4 +58,39 @@ jobs:
         run: |
           PRE=""
           case "$TAG" in v0.*|*-*) PRE="--prerelease" ;; esac
-          gh release create "$TAG" release/*.tgz --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $PRE
+          gh release create "$TAG" release/*.tgz release/*.mcpb release/server.json --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $PRE
+
+  registry:
+    name: Publish to the MCP Registry
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC proves the io.github.connext-solutions namespace; no stored token
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      - name: Fetch server.json from the release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern server.json
+      - name: Publish
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish server.json

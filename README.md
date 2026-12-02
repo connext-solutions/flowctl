@@ -79,7 +79,7 @@ You need Node 22.12 or newer.
 **1. Install** (releases are on GitHub, not npm):
 
 ```bash
-npm install --save-dev https://github.com/connext-solutions/flowctl/releases/download/v0.4.0/flowctl-cli-0.4.0.tgz
+npm install --save-dev https://github.com/connext-solutions/flowctl/releases/download/v0.4.1/flowctl-cli-0.4.1.tgz
 npx playwright install chromium
 ```
 
@@ -146,6 +146,14 @@ end: the agent writes the checks from the spec, flowctl explores, and a passing 
 
 Exploring needs a System 1 key (`TYPESAFE_API_KEY`) in the agent's environment. Replaying never does. Keep the key
 out of config files, chats and command lines.
+
+### Find it in MCP directories
+
+[![connext-solutions/flowctl MCP server](https://glama.ai/mcp/servers/connext-solutions/flowctl/badges/score.svg)](https://glama.ai/mcp/servers/connext-solutions/flowctl)
+
+flowctl is listed on [Glama](https://glama.ai/mcp/servers/connext-solutions/flowctl), where you can browse its tools
+and quality score and try the server in the [MCP Inspector](https://glama.ai/mcp/inspector), and in the official
+[MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.connext-solutions/flowctl`.
 
 ## Safe by default
 
