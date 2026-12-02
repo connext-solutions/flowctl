@@ -27,10 +27,12 @@ export const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.
 /**
  * @param pkg the parsed workspace `package.json`.
  * @param version the release version; it must equal `pkg.version`.
+ * @param options `npm: true` builds the manifest published to the npm registry (ADR 0045): workspace dependencies
+ *   become the exact version of the same release instead of a tarball URL.
  * @throws {Error} when the version is malformed or differs from the manifest, or a `workspace:` dependency is not
  *   a released package.
  */
-export function releaseManifest(pkg, version, base = DOWNLOAD_BASE) {
+export function releaseManifest(pkg, version, base = DOWNLOAD_BASE, { npm = false } = {}) {
   if (!VERSION.test(version)) throw new Error(`not a release version: ${version}`);
   if (pkg.version !== version) throw new Error(`${pkg.name} is at ${pkg.version}, not ${version}`);
   const { private: _private, scripts: _scripts, devDependencies: _dev, ...rest } = pkg;
@@ -38,7 +40,7 @@ export function releaseManifest(pkg, version, base = DOWNLOAD_BASE) {
     Object.entries(rest.dependencies ?? {}).map(([dep, spec]) => {
       if (!String(spec).startsWith('workspace:')) return [dep, spec];
       if (!RELEASED.some((dir) => dep === `@flowctl/${dir}`)) throw new Error(`${pkg.name} depends on unreleased ${dep}`);
-      return [dep, tarballUrl(dep, version, base)];
+      return [dep, npm ? version : tarballUrl(dep, version, base)];
     }),
   );
   return { ...rest, ...(rest.dependencies ? { dependencies: deps } : {}) };

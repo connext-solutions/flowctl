@@ -2,10 +2,11 @@
 /**
  * Builds the MCP bundle of a release (ADR 0044): `flowctl-mcp-<version>.mcpb`, a zip holding `manifest.json` and
  * the MCP server installed with its production dependencies from the release tarballs, and `server.json`, the
- * official MCP Registry entry that points at the bundle on the GitHub Release by URL and SHA-256. Run it after
+ * official MCP Registry entry that points at the bundle on the GitHub Release by URL and SHA-256, and at
+ * `@flowctl/mcp` on npm (ADR 0045). Run it after
  * `pack-release.mjs`, on the same `--out` folder. It runs the bundled server with `--help` before it zips anything.
  *
- * @example node scripts/pack-mcpb.mjs --version 0.4.1 --out release
+ * @example node scripts/pack-mcpb.mjs --version 0.4.2 --out release
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -150,6 +151,24 @@ function serverJson(v, sha) {
         version: v,
         fileSha256: sha,
         transport: { type: 'stdio' },
+      },
+      {
+        registryType: 'npm',
+        registryBaseUrl: 'https://registry.npmjs.org',
+        identifier: '@flowctl/mcp',
+        version: v,
+        runtimeHint: 'npx',
+        transport: { type: 'stdio' },
+        packageArguments: [
+          {
+            type: 'named',
+            name: '--config',
+            description: 'The flowctl.config.yaml of the project to test',
+            isRequired: true,
+            format: 'filepath',
+            valueHint: 'flowctl.config.yaml',
+          },
+        ],
       },
     ],
   };

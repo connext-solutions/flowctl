@@ -70,7 +70,7 @@ superseded_by: "0007"  # only when status: superseded
 | [0028](0028-test-tiers-and-ci.md) | Four test tiers; local gates and CI run the same verify; the contract tier stays manual | accepted |
 | [0029](0029-public-upstream-private-overlay.md) | flowctl is an Apache-2.0 public repo; company-specific tools live in a private overlay | proposed |
 | [0030](0030-evidence-safe-to-share.md) | Evidence is safe to share by default; a full trace is an explicit opt-in (amended 2026-11-12: a safe trace records `page`/`frame.evaluate` and `evaluateAll` results and `locator.evaluate` element previews; page text is read through CDP or compared in the page) | proposed |
-| [0031](0031-github-release-tarballs.md) | Releases are GitHub Releases with npm tarballs; no npm registry | accepted |
+| [0031](0031-github-release-tarballs.md) | Releases are GitHub Releases with npm tarballs; no npm registry | superseded by 0045 |
 | [0032](0032-demo-video.md) | Demo videos: an opt-in replay recording with a step overlay that assertions cannot see | accepted |
 | [0033](0033-read-only-crawl.md) | Observe crawls read-only and breadth-first; a page is a path; a refused request is an observation (amended 2026-11-12: free checks, exit 1) | accepted |
 | [0034](0034-spec-to-map-matching.md) | Derive matches spec operations to the AppMap by fixed text rules, with evidence, and never breaks a tie | accepted |
@@ -84,3 +84,4 @@ superseded_by: "0007"  # only when status: superseded
 | [0042](0042-review-gate.md) | A case approval signs a fixed length-prefixed payload; the review gate re-does the work and raises only `latestRevision` | proposed |
 | [0043](0043-system1-path-and-workers-ai.md) | System 1 has a configurable request path and reads a Cloudflare API envelope, so Clef on Workers AI works as a Jev backend | accepted |
 | [0044](0044-mcp-bundle-and-registry.md) | Each release also ships an MCP bundle and publishes it to the official MCP Registry with GitHub OIDC | accepted |
+| [0045](0045-npm-registry.md) | Releases are published to npm as `@flowctl/core`, `@flowctl/cli` and `@flowctl/mcp`, with trusted publishing; GitHub Release tarballs stay | accepted |

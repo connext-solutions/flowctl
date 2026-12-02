@@ -2,7 +2,8 @@
 type: ADR
 id: "0031"
 title: "Releases are GitHub Releases with npm tarballs; no npm registry"
-status: accepted
+status: superseded
+superseded_by: "0045"
 date: 2026-11-11
 ---
 

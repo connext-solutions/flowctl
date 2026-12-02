@@ -3,7 +3,9 @@
  * Builds the release tarballs of ADR 0031 from the built workspace (`bun run build` first) and proves they
  * install: each released package is staged with its `dist/`, docs and licence files and the manifest of
  * `release-manifest.mjs`, packed with `npm pack`, then installed together into an empty project from the local
- * files and run with `--help`.
+ * files and run with `--help`. It packs two sets: `<out>/*.tgz` for the GitHub Release, whose dependencies on each
+ * other are release URLs, and `<out>/npm/*.tgz` for the npm registry, whose dependencies are the same version
+ * (ADR 0045). Both sets are smoke-tested.
  *
  * @example node scripts/pack-release.mjs --version 0.2.0 --out release
  */
@@ -28,6 +30,14 @@ if (!version) throw new Error('usage: pack-release.mjs --version <x.y.z> [--out 
 if (existsSync(out) && readdirSync(out).length > 0) throw new Error(`${out} is not empty`);
 mkdirSync(out, { recursive: true });
 
+const packed = pack(out, false);
+const npmOut = join(out, 'npm');
+mkdirSync(npmOut);
+const npmPacked = pack(npmOut, true);
+process.stdout.write(`pack-release: ${[...Object.values(packed), ...Object.values(npmPacked)].join(', ')}\n`);
+
+/** Stages, packs and smoke-tests every released package into `dir`; `npm` picks the registry manifest. */
+function pack(dest, npm) {
 const stageRoot = mkdtempSync(join(tmpdir(), 'flowctl-pack-'));
 const packed = {};
 try {
@@ -47,10 +57,10 @@ try {
       cpSync(join(ROOT, f), join(stage, f));
       files.push(f);
     }
-    const manifest = { ...releaseManifest(pkg, version), files };
+    const manifest = { ...releaseManifest(pkg, version, undefined, { npm }), files };
     writeFileSync(join(stage, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-    execFileSync('npm', ['pack', '--silent', '--pack-destination', out], { cwd: stage, stdio: ['ignore', 'ignore', 'inherit'] });
-    const file = join(out, tarballName(pkg.name, version));
+    execFileSync('npm', ['pack', '--silent', '--pack-destination', dest], { cwd: stage, stdio: ['ignore', 'ignore', 'inherit'] });
+    const file = join(dest, tarballName(pkg.name, version));
     if (!existsSync(file)) throw new Error(`npm pack did not write ${file}`);
     packed[pkg.name] = file;
   }
@@ -58,7 +68,8 @@ try {
 } finally {
   rmSync(stageRoot, { recursive: true, force: true });
 }
-process.stdout.write(`pack-release: ${Object.values(packed).join(', ')}\n`);
+return packed;
+}
 
 /** Installs the tarballs into an empty project (local files stand in for the release URLs) and runs both bins. */
 function smoke(files) {
