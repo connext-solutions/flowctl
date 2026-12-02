@@ -1,8 +1,9 @@
 {
   "name": "@flowctl/mcp",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "license": "Apache-2.0",
+  "mcpName": "io.github.connext-solutions/flowctl",
   "repository": {
     "type": "git",
     "url": "https://github.com/connext-solutions/flowctl.git",

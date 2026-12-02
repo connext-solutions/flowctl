@@ -6,12 +6,11 @@ comes from the flow's assertions, never from a model (ADR 0004). Design: ADR 001
 
 ## Run it
 
-It is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.connext-solutions/flowctl`,
-and each release has an MCP bundle (`flowctl-mcp-<version>.mcpb`) for clients that install one; the bundle asks for
-your `flowctl.config.yaml`. Or install it from a release (`npm install https://github.com/connext-solutions/flowctl/releases/download/v0.4.1/flowctl-mcp-0.4.1.tgz`;
-the bin is then `node_modules/@flowctl/mcp/dist/bin.js`), or build it from a checkout (`bun install && bun run
-build`; the bin is `packages/mcp/dist/bin.js`). Then register the server with your client; the paths below use the
-checkout form. It needs the same things as the CLI: a `flowctl.config.yaml`, a trust store with the project
+The server is on npm as [`@flowctl/mcp`](https://www.npmjs.com/package/@flowctl/mcp): `npx -y @flowctl/mcp --config
+<file>` starts it. It is also in the [MCP Registry](https://registry.modelcontextprotocol.io) as
+`io.github.connext-solutions/flowctl`, and each release has an MCP bundle (`flowctl-mcp-<version>.mcpb`) for
+clients that install one; the bundle asks for your `flowctl.config.yaml`. To run it from a checkout instead, `bun
+install && bun run build` and use `node packages/mcp/dist/bin.js` in place of `npx -y @flowctl/mcp`. It needs the same things as the CLI: a `flowctl.config.yaml`, a trust store with the project
 registered (`flowctl trust init`), and saved sessions (`flowctl login <profile> --env <env>`). Exploration
 also needs the System 1 key in the server's environment (the variable named by `system1.apiKeyEnv`, default
 `TYPESAFE_API_KEY`) and the env in `system1.allowedEnvs`.
@@ -28,8 +27,7 @@ The server does not read `spike/.env`. It gets the key only from the environment
 Claude Code:
 
 ```bash
-claude mcp add --scope user flowctl -- node /abs/path/flowctl/packages/mcp/dist/bin.js \
-  --config /abs/path/to/flowctl.config.yaml
+claude mcp add --scope user flowctl -- npx -y @flowctl/mcp --config /abs/path/to/flowctl.config.yaml
 ```
 
 Kiro (`~/.kiro/settings/mcp.json`):
@@ -38,8 +36,8 @@ Kiro (`~/.kiro/settings/mcp.json`):
 {
   "mcpServers": {
     "flowctl": {
-      "command": "node",
-      "args": ["/abs/path/flowctl/packages/mcp/dist/bin.js", "--config", "/abs/path/to/flowctl.config.yaml"],
+      "command": "npx",
+      "args": ["-y", "@flowctl/mcp", "--config", "/abs/path/to/flowctl.config.yaml"],
       "env": { "TYPESAFE_API_KEY": "${TYPESAFE_API_KEY}" }
     }
   }

@@ -20,6 +20,16 @@ describe('releaseManifest', () => {
       zod: '^4.0.0',
     });
   });
+  it('points workspace dependencies at the same version for the npm registry', () => {
+    const m = releaseManifest(
+      { name: '@flowctl/cli', version: '0.4.2', dependencies: { '@flowctl/core': 'workspace:*', yaml: '^2.0.0' } },
+      '0.4.2',
+      undefined,
+      { npm: true },
+    );
+    assert.deepEqual(m.dependencies, { '@flowctl/core': '0.4.2', yaml: '^2.0.0' });
+  });
+
   it('drops private, scripts and devDependencies', () => {
     const m = releaseManifest(cli, '0.2.0', BASE);
     assert.equal('private' in m, false);

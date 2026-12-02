@@ -15,9 +15,10 @@ flowctl splits the job in two:
 Once a test passes, flowctl saves it as a small YAML file. From then on it **replays with no AI at all**: fast, free
 and the same every time, on your machine or in CI.
 
-![A saved test replaying: an employee submits a leave request, a manager approves it, the employee sees it approved; a box in the corner names each step and then the result](docs/media/replay-demo.gif)
+![A 56-second demo: a saved test replays with no AI on an app with a planted bug; the screen says the request was approved, but flowctl fails the test because the request sent type OT instead of LEAVE; after the fix the same test passes; then the measured numbers and the install command](docs/media/replay-demo.gif)
 
-*A saved test replaying with no AI. The box in the corner shows each step. ([MP4](docs/media/replay-demo.mp4))*
+*A saved test replaying with no AI, first on an app with a planted bug, then on the fixed app. The box in the corner
+shows each step and the result. ([MP4](docs/media/replay-demo.mp4))*
 
 ## Why this matters
 
@@ -76,10 +77,10 @@ flowchart LR
 
 You need Node 22.12 or newer.
 
-**1. Install** (releases are on GitHub, not npm):
+**1. Install:**
 
 ```bash
-npm install --save-dev https://github.com/connext-solutions/flowctl/releases/download/v0.4.1/flowctl-cli-0.4.1.tgz
+npm install --save-dev @flowctl/cli
 npx playwright install chromium
 ```
 
