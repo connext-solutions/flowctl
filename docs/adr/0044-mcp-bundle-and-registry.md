@@ -26,8 +26,8 @@ it install the server from one file and ask the user for the settings the manife
   and SHA-256, which clients check before installing.
 - The Release workflow publishes `server.json` in a second job that needs the first one, so only a tag on `main`
   whose release was packed and smoke-tested reaches the registry. It signs in with GitHub OIDC (`id-token: write`):
-  no registry token is stored anywhere. `mcp-publisher` is pinned to a release and its Sigstore signature is checked
-  before it runs.
+  no registry token is stored anywhere. `mcp-publisher` is pinned to a release and its SHA-256 is checked before it
+  runs (the repository allows only GitHub-owned actions, so the Sigstore installer action is not used).
 - ADR 0031 still holds: npm is not used, and the tarballs stay the install path for the CLI and the overlay.
 
 ## Options considered
