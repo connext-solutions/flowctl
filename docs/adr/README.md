@@ -83,3 +83,4 @@ superseded_by: "0007"  # only when status: superseded
 | [0041](0041-invariant-templates.md) | Invariants are templates with a fixed expansion: they bind to evidence, judge what was observed and expand only where the assertion catches the template's own seeded bug | proposed |
 | [0042](0042-review-gate.md) | A case approval signs a fixed length-prefixed payload; the review gate re-does the work and raises only `latestRevision` | proposed |
 | [0043](0043-system1-path-and-workers-ai.md) | System 1 has a configurable request path and reads a Cloudflare API envelope, so Clef on Workers AI works as a Jev backend | accepted |
+| [0044](0044-mcp-bundle-and-registry.md) | Each release also ships an MCP bundle and publishes it to the official MCP Registry with GitHub OIDC | accepted |

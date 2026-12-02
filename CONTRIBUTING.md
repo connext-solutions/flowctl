@@ -33,8 +33,10 @@ Releases are GitHub Releases with npm tarballs (ADR 0031). Bump `version` in `pa
 `packages/mcp` to the same value in a pull request; after it merges, tag that commit on `main` and push the tag:
 
 ```bash
-git tag v0.4.0 && git push origin v0.4.0
+git tag v0.4.1 && git push origin v0.4.1
 ```
 
 The `Release` workflow packs the three packages, installs them into an empty project, runs both bins and publishes
-the release. To try the packing locally: `bun run build && node scripts/pack-release.mjs --version <version> --out /tmp/release`.
+the release. It also builds the MCP bundle (`flowctl-mcp-<version>.mcpb`) and its `server.json`, and a second job
+publishes that entry to the official MCP Registry with GitHub OIDC (ADR 0044). To try the packing locally:
+`bun run build && node scripts/pack-release.mjs --version <version> --out /tmp/release && node scripts/pack-mcpb.mjs --version <version> --out /tmp/release`.

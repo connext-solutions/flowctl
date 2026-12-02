@@ -6,7 +6,9 @@ comes from the flow's assertions, never from a model (ADR 0004). Design: ADR 001
 
 ## Run it
 
-Install it from a release (`npm install https://github.com/connext-solutions/flowctl/releases/download/v0.4.0/flowctl-mcp-0.4.0.tgz`;
+It is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.connext-solutions/flowctl`,
+and each release has an MCP bundle (`flowctl-mcp-<version>.mcpb`) for clients that install one; the bundle asks for
+your `flowctl.config.yaml`. Or install it from a release (`npm install https://github.com/connext-solutions/flowctl/releases/download/v0.4.1/flowctl-mcp-0.4.1.tgz`;
 the bin is then `node_modules/@flowctl/mcp/dist/bin.js`), or build it from a checkout (`bun install && bun run
 build`; the bin is `packages/mcp/dist/bin.js`). Then register the server with your client; the paths below use the
 checkout form. It needs the same things as the CLI: a `flowctl.config.yaml`, a trust store with the project
