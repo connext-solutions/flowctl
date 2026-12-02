@@ -70,20 +70,17 @@ jobs:
       id-token: write # GitHub OIDC proves the io.github.connext-solutions namespace; no stored token
     env:
       MCP_PUBLISHER_VERSION: v1.8.1
+      MCP_PUBLISHER_SHA256: a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc
     steps:
-      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
-      - name: Download and verify mcp-publisher
+      - name: Download mcp-publisher and check its SHA-256
+        # Pinned by hash, from the release's registry_1.8.1_checksums.txt; this repository allows only GitHub-owned
+        # actions, so the Sigstore check is replaced by a pinned digest of the same file.
         run: |
           set -euo pipefail
           archive="mcp-publisher_linux_amd64.tar.gz"
-          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
-          curl --fail --location --silent --show-error --output "$archive" "$base/$archive"
-          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base/$archive.sigstore.json"
-          cosign verify-blob \
-            --bundle "$archive.sigstore.json" \
-            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            "$archive"
+          curl --fail --location --silent --show-error --output "$archive" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/$archive"
+          echo "${MCP_PUBLISHER_SHA256}  $archive" | sha256sum --check --strict
           tar xzf "$archive" mcp-publisher
       - name: Fetch server.json from the release
         env:
