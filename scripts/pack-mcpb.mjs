@@ -6,7 +6,7 @@
  * `@flowctl/mcp` on npm (ADR 0045). Run it after
  * `pack-release.mjs`, on the same `--out` folder. It runs the bundled server with `--help` before it zips anything.
  *
- * @example node scripts/pack-mcpb.mjs --version 0.4.2 --out release
+ * @example node scripts/pack-mcpb.mjs --version 0.4.3 --out release
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
