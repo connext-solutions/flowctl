@@ -29,6 +29,11 @@ Sample flows live in `packages/fixture-app/flows/`.
 
 ## Configuration
 
+`npx flowctl init [--base-url <url>] [--dir <path>]` writes a starting config, an example flow in `.flows/` and the
+`.gitignore` lines for `.flows/.runs/` and `.flows/.auth/` (ADR 0061). It needs no trust store, makes no network call,
+and refuses with exit 2 when `flowctl.config.yaml` or `.flows/example.yaml` exists. The scaffold has one env
+(`local`) and one profile (`user`); run `flowctl trust init` next.
+
 A full `flowctl.config.yaml`:
 
 ```yaml

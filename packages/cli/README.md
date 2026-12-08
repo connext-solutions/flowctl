@@ -4,6 +4,7 @@ The `flowctl` command. A thin layer over `@flowctl/core`: parse arguments, call 
 core, print a summary, set the exit code.
 
 ```text
+flowctl init [--base-url <url>] [--dir <path>]
 flowctl replay [name...] [--tag <tag>] [--env <env>] [--repeat <n>] [--heal [--accept-heals]] [--json] [--headed] [--trace safe|full] [--video] [--config <path>]
 flowctl login <profile> [--env <env>] [--config <path>]
 flowctl cleanup <run id> [--json] [--config <path>]
@@ -24,7 +25,7 @@ flowctl trust revoke destructive <id> [--config <path>]
 
 The full list, with every `trust add` kind, is `flowctl --help`.
 
-Every command except `--help` and `trust init` is **guarded** (ADR 0025 section 3): it first checks that this
+Every command except `--help`, `init` and `trust init` is **guarded** (ADR 0025 section 3): it first checks that this
 machine has a trust store and that the project and its flows directory are registered in it, and otherwise
 exits `3` with `trust_missing` before touching any file. The list lives in `COMMANDS` in core.
 

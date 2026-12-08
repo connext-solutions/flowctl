@@ -85,3 +85,4 @@ superseded_by: "0007"  # only when status: superseded
 | [0043](0043-system1-path-and-workers-ai.md) | System 1 has a configurable request path and reads a Cloudflare API envelope, so Clef on Workers AI works as a Jev backend | accepted |
 | [0044](0044-mcp-bundle-and-registry.md) | Each release also ships an MCP bundle and publishes it to the official MCP Registry with GitHub OIDC | accepted |
 | [0045](0045-npm-registry.md) | Releases are published to npm as `@flowctl/core`, `@flowctl/cli` and `@flowctl/mcp`, with trusted publishing; GitHub Release tarballs stay | accepted |
+| [0061](0061-init-without-trust-store.md) | `flowctl init` scaffolds a project without a trust store, never overwrites, and is the third unguarded command | accepted |

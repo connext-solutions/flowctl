@@ -215,6 +215,15 @@ describe('guarded commands without a trust store', () => {
     expect(err.join('')).toContain(says);
   });
 
+  it('lets init run with no store and never opens one', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'flowctl-guard-init-'));
+    const openStore = vi.fn(() => undefined);
+    expect(await runCli(['init', '--dir', dir], { openStore })).toBe(0);
+    expect(openStore).not.toHaveBeenCalled();
+    expect(err.join('')).not.toContain('trust_missing');
+    expect(tree(dir)).toContain('flowctl.config.yaml');
+  });
+
   it('every guarded CLI command has a row (MCP tools are tested in packages/mcp)', () => {
     const runnable = Object.entries(COMMANDS)
       .filter(([n, c]) => c.guarded && !n.startsWith('mcp '))

@@ -84,7 +84,14 @@ npm install --save-dev @flowctl/cli
 npx playwright install chromium
 ```
 
-**2. Describe your app** in `flowctl.config.yaml` at the root of your repo:
+**2. Create the project files:**
+
+```bash
+npx flowctl init --base-url http://localhost:4200
+```
+
+This writes `flowctl.config.yaml`, an example test in `.flows/` and the `.gitignore` lines for run evidence and
+saved logins. It never overwrites a file and needs no setup first. Edit the config to describe your app:
 
 ```yaml
 flowsDir: .flows
@@ -95,7 +102,8 @@ profiles:
   employee: { locale: en-US }
 ```
 
-An *env* is where the app runs (local, staging). A *profile* is a user you test as.
+An *env* is where the app runs (local, staging). A *profile* is a user you test as. `init` creates a profile named
+`user`; rename it, and the `profile:` line of `.flows/example.yaml`, to match your app (the steps below use `employee`).
 
 **3. Set up this machine** (once). It asks a few questions, such as which environments are production, so
 flowctl never writes to them:

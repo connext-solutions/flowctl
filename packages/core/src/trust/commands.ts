@@ -9,6 +9,9 @@ import type { TrustStore } from './store.js';
  * nothing but the store. A new command is added here with its flag; the CLI dispatches only names listed here,
  * and a test pins the unguarded set exactly.
  *
+ * `init` is unguarded for a different reason: it needs no store because it reads and writes no trust data, only
+ * the project's config, example flow and `.gitignore`, and never overwrites (ADR 0061).
+ *
  * A `storeOnly` command needs the store but not this project's entry: `trust add project` is how a checkout gets
  * one.
  *
@@ -18,6 +21,7 @@ import type { TrustStore } from './store.js';
  */
 export const COMMANDS = {
   '--help': { guarded: false },
+  init: { guarded: false },
   replay: { guarded: true },
   login: { guarded: true },
   cleanup: { guarded: true },
