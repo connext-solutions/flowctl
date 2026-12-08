@@ -41,6 +41,22 @@ Exit code: `0` all passed, `1` failed or flaky, `2` error, `3` trust refusal.
 - `flaky: true` on a flow means repeated runs gave different statuses. The process exits `1`.
 - A replay without `--heal` never has a `system1` field, which is how you can check a run used no model.
 
+## Reports
+
+`--report sarif|junit --report-file <path>` writes the same results as a CI report (ADR 0047). Only `flow`, `env`,
+`runId`, `status`, `failed`, `error` and `ms` are read; evidence files are not.
+
+| Run | SARIF 2.1.0 | JUnit XML |
+|---|---|---|
+| passed | no result | `testcase` |
+| failed assertion | result, rule `flowctl/assertion-failed` | `testcase` with `failure type="assertion"` |
+| failed step | result, rule `flowctl/step-failed` | `failure`, `type` is the step failure kind |
+| error | result, rule `flowctl/run-error`, `properties.status: error` | `error`, `type` is the error kind |
+
+The message is `flow <name> [<env>] ` plus `assertion <json> got: <text>`, `step <n> <kind>: <message>` or
+`error <kind>: <hint>`. The SARIF location is the flow name (a logical location); SARIF has no `error` result
+kind, so error runs are level `error`, kind `fail`. JUnit has one `testsuite` per flow and one `testcase` per run.
+
 ## Evidence files
 
 | File | Content |

@@ -86,3 +86,4 @@ superseded_by: "0007"  # only when status: superseded
 | [0044](0044-mcp-bundle-and-registry.md) | Each release also ships an MCP bundle and publishes it to the official MCP Registry with GitHub OIDC | accepted |
 | [0045](0045-npm-registry.md) | Releases are published to npm as `@flowctl/core`, `@flowctl/cli` and `@flowctl/mcp`, with trusted publishing; GitHub Release tarballs stay | accepted |
 | [0046](0046-init-without-trust-store.md) | `flowctl init` scaffolds a project without a trust store, never overwrites, and is the third unguarded command | accepted |
+| [0047](0047-replay-report-formats.md) | `flowctl replay` can write SARIF or JUnit reports from the run results, beside an unchanged verdict | accepted |

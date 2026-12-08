@@ -5,7 +5,7 @@ core, print a summary, set the exit code.
 
 ```text
 flowctl init [--base-url <url>] [--dir <path>]
-flowctl replay [name...] [--tag <tag>] [--env <env>] [--repeat <n>] [--heal [--accept-heals]] [--json] [--headed] [--trace safe|full] [--video] [--config <path>]
+flowctl replay [name...] [--tag <tag>] [--env <env>] [--repeat <n>] [--heal [--accept-heals]] [--json] [--headed] [--trace safe|full] [--video] [--report sarif|junit --report-file <path>] [--config <path>]
 flowctl login <profile> [--env <env>] [--config <path>]
 flowctl cleanup <run id> [--json] [--config <path>]
 flowctl observe [--env <env>] [--profile <profile>] [--start <path>] [--json] [--out <file.json>] [--config <path>]
@@ -39,6 +39,9 @@ exits `3` with `trust_missing` before touching any file. The list lives in `COMM
 `--trace full` adds DOM snapshots to the traces (not safe to share, ADR 0030). `--video` records a demo video per
 profile with each step shown on screen, slowed down to be read, and is refused for a flow with secret inputs (ADR
 0032). Both print a warning on stderr.
+
+`--report sarif|junit --report-file <path>` also writes a SARIF 2.1.0 or JUnit XML file built from the summary
+(ADR 0047); the path must be inside the flows directory or the current directory, and the exit code is unchanged.
 
 `--json` prints the `ReplaySummary` from core; its shape and the exit codes are a contract for CI and
 agents, so changing them is a breaking change.

@@ -29,12 +29,14 @@ function holdsMap(path: string): boolean {
  *
  * @param target the absolute path an `--out` option names.
  * @param given the path as the user wrote it, for the message.
+ * @param option the option that named the path, for the message.
  * @throws {ConfigError} for a path under one of those directories.
  */
 export function refuseReservedOut(
   cfg: LoadedConfig,
   target: string,
   given: string,
+  option = '--out',
 ): void {
   const parts = relative(cfg.flowsPath, target)
     .split(/[\\/]/)
@@ -42,7 +44,7 @@ export function refuseReservedOut(
   const runs = relative(cfg.flowsPath, runsPath(cfg)).toLowerCase();
   if (parts.some((p) => FORBIDDEN.has(p)) || parts[0] === runs)
     throw new ConfigError(
-      `--out may not write under .auth, .git or ${runs} (sessions, git metadata and run evidence): ${given}`,
+      `${option} may not write under .auth, .git or ${runs} (sessions, git metadata and run evidence): ${given}`,
     );
 }
 
