@@ -1,0 +1,929 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "runId": {
+            "type": "string"
+          },
+          "flow": {
+            "type": "string"
+          },
+          "env": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "error"
+            ]
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "not_found",
+                      "ambiguous",
+                      "action_failed"
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "step",
+                  "kind",
+                  "message"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "assertion": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "network": {
+                            "type": "object",
+                            "properties": {
+                              "method": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "requestBody": {},
+                              "absent": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "method",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "sourceRef": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "spec",
+                                  "contract",
+                                  "invariant",
+                                  "baseline"
+                                ]
+                              },
+                              "ref": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "quote": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "quoteSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "contextSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "author": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "review": {
+                                "type": "string",
+                                "enum": [
+                                  "reviewed",
+                                  "unreviewed"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "ref"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "network"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "within": {
+                            "type": "object",
+                            "properties": {
+                              "testId": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "alert",
+                                  "alertdialog",
+                                  "article",
+                                  "banner",
+                                  "button",
+                                  "cell",
+                                  "checkbox",
+                                  "columnheader",
+                                  "combobox",
+                                  "complementary",
+                                  "contentinfo",
+                                  "dialog",
+                                  "form",
+                                  "grid",
+                                  "gridcell",
+                                  "heading",
+                                  "img",
+                                  "link",
+                                  "list",
+                                  "listbox",
+                                  "listitem",
+                                  "main",
+                                  "menu",
+                                  "menubar",
+                                  "menuitem",
+                                  "menuitemcheckbox",
+                                  "menuitemradio",
+                                  "navigation",
+                                  "option",
+                                  "progressbar",
+                                  "radio",
+                                  "radiogroup",
+                                  "region",
+                                  "row",
+                                  "rowheader",
+                                  "searchbox",
+                                  "separator",
+                                  "slider",
+                                  "spinbutton",
+                                  "status",
+                                  "switch",
+                                  "tab",
+                                  "table",
+                                  "tablist",
+                                  "tabpanel",
+                                  "textbox",
+                                  "toolbar",
+                                  "tooltip",
+                                  "tree",
+                                  "treeitem"
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "sourceRef": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "spec",
+                                  "contract",
+                                  "invariant",
+                                  "baseline"
+                                ]
+                              },
+                              "ref": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "quote": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "quoteSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "contextSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "author": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "review": {
+                                "type": "string",
+                                "enum": [
+                                  "reviewed",
+                                  "unreviewed"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "ref"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "sourceRef": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "spec",
+                                  "contract",
+                                  "invariant",
+                                  "baseline"
+                                ]
+                              },
+                              "ref": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "quote": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "quoteSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "contextSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "author": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "review": {
+                                "type": "string",
+                                "enum": [
+                                  "reviewed",
+                                  "unreviewed"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "ref"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "object",
+                            "properties": {
+                              "locator": {
+                                "type": "object",
+                                "properties": {
+                                  "testId": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "alert",
+                                      "alertdialog",
+                                      "article",
+                                      "banner",
+                                      "button",
+                                      "cell",
+                                      "checkbox",
+                                      "columnheader",
+                                      "combobox",
+                                      "complementary",
+                                      "contentinfo",
+                                      "dialog",
+                                      "form",
+                                      "grid",
+                                      "gridcell",
+                                      "heading",
+                                      "img",
+                                      "link",
+                                      "list",
+                                      "listbox",
+                                      "listitem",
+                                      "main",
+                                      "menu",
+                                      "menubar",
+                                      "menuitem",
+                                      "menuitemcheckbox",
+                                      "menuitemradio",
+                                      "navigation",
+                                      "option",
+                                      "progressbar",
+                                      "radio",
+                                      "radiogroup",
+                                      "region",
+                                      "row",
+                                      "rowheader",
+                                      "searchbox",
+                                      "separator",
+                                      "slider",
+                                      "spinbutton",
+                                      "status",
+                                      "switch",
+                                      "tab",
+                                      "table",
+                                      "tablist",
+                                      "tabpanel",
+                                      "textbox",
+                                      "toolbar",
+                                      "tooltip",
+                                      "tree",
+                                      "treeitem"
+                                    ]
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "equals": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "locator",
+                              "equals"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "sourceRef": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "spec",
+                                  "contract",
+                                  "invariant",
+                                  "baseline"
+                                ]
+                              },
+                              "ref": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "quote": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "quoteSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "contextSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "author": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "review": {
+                                "type": "string",
+                                "enum": [
+                                  "reviewed",
+                                  "unreviewed"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "ref"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "noConsoleErrors": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "sourceRef": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "spec",
+                                  "contract",
+                                  "invariant",
+                                  "baseline"
+                                ]
+                              },
+                              "ref": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "quote": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "quoteSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "contextSha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "author": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "review": {
+                                "type": "string",
+                                "enum": [
+                                  "reviewed",
+                                  "unreviewed"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "ref"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "noConsoleErrors"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "got": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "assertion",
+                  "got"
+                ],
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "app_unreachable",
+                  "profile_expired",
+                  "setup_failed",
+                  "flow_invalid",
+                  "system1_unreachable",
+                  "system1_not_allowed",
+                  "hooks_untrusted",
+                  "env_not_allowed",
+                  "env_not_trusted",
+                  "scope_violation",
+                  "destructive_blocked",
+                  "ledger_replay",
+                  "ledger_mismatch",
+                  "ledger_overflow",
+                  "ledger_exists",
+                  "budget_exceeded",
+                  "internal"
+                ]
+              },
+              "hint": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "hint"
+            ],
+            "additionalProperties": {}
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "healed": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "heals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "written": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "step",
+                "from",
+                "to",
+                "written"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "teardownFailed": {
+            "type": "boolean"
+          },
+          "cleanup": {
+            "type": "object",
+            "properties": {
+              "confirmed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "leftover": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "entry": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "enum": [
+                        "create_unconfirmed",
+                        "cleanup_failed",
+                        "verify_failed",
+                        "timeout",
+                        "entry_missing",
+                        "id_invalid",
+                        "unrecorded"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "entry",
+                    "id",
+                    "name",
+                    "detail"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "tornTail": {
+                "type": "boolean",
+                "const": true
+              },
+              "staleLock": {
+                "type": "boolean",
+                "const": true
+              },
+              "writeFailed": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "confirmed",
+              "leftover"
+            ],
+            "additionalProperties": {}
+          },
+          "weakLocators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "dir": {
+                "type": "string"
+              },
+              "traces": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "screenshot": {
+                "type": "string"
+              },
+              "network": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "console": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "trace": {
+                "type": "string",
+                "enum": [
+                  "safe",
+                  "full"
+                ]
+              },
+              "videos": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "dir",
+              "traces",
+              "network",
+              "console"
+            ],
+            "additionalProperties": {}
+          },
+          "ms": {
+            "type": "number"
+          },
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "hand-written",
+              "unverified",
+              "unclassified"
+            ]
+          },
+          "provenanceNotes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "system1": {
+            "type": "object",
+            "properties": {
+              "decisions": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "totalMs": {
+                "type": "number"
+              },
+              "medianMs": {
+                "type": "number"
+              },
+              "tokens": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unknown"
+                  }
+                ]
+              },
+              "costUsd": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unknown"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "decisions",
+              "totalMs",
+              "medianMs",
+              "tokens",
+              "costUsd"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "runId",
+          "flow",
+          "env",
+          "status",
+          "steps",
+          "healed",
+          "teardownFailed",
+          "weakLocators",
+          "evidence",
+          "ms",
+          "provenance",
+          "provenanceNotes"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "flows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "flow": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "passed",
+                "failed",
+                "error"
+              ]
+            }
+          },
+          "flaky": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "flow",
+          "runs",
+          "statuses",
+          "flaky"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "failed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "flaky": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "errors": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "results",
+    "flows",
+    "passed",
+    "failed",
+    "flaky",
+    "errors"
+  ],
+  "additionalProperties": {}
+}

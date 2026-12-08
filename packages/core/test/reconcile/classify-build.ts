@@ -15,6 +15,7 @@ import type { RunResult } from '../../src/result.js';
 /** A run result with defaults: a failed run of flow `f` on `local` with no failure detail. */
 export function run(over: Partial<RunResult> = {}): RunResult {
   return {
+    schemaVersion: 1,
     runId: 'r1',
     flow: 'f',
     env: 'local',

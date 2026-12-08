@@ -7,6 +7,7 @@ The flowctl engine: everything except the command line and the MCP transport.
 - **Report** a replay: `formatReport(format, summary)` gives SARIF 2.1.0 or JUnit XML from a `ReplaySummary` (pure, no evidence read), `reportPath` and `writeReport` check and write the file inside the project (ADR 0047).
 - **Observe** an app (early): a read-only, breadth-first crawl that returns an `AppMap` and writes `appmap.json` into the run directory (`observe`), and its compact summary (`observeSummary`); `appMapPath` and `writeAppMap` check and write a copy inside the flows directory (ADR 0033).
 - **Reconcile** a project's runs (early): `reconcileRun` classes a failed or errored run from its `run.json` (with an optional code folder, `AppMap` and markdown spec folder) and writes `classification.json` into its run directory (ADR 0036); `reconcileGaps` writes the coverage gaps between code, one crawl and the spec as `gaps.json` and `gaps.md` (ADR 0037); `GAP_KINDS` lists the kinds in report order. Advice, never a verdict.
+- **Result shape:** `RunResult` (`run.json`) and `ReplaySummary` (`flowctl replay --json`) carry `schemaVersion` (`RESULT_SCHEMA_VERSION`); `runResultJsonSchema()` and `replaySummaryJsonSchema()` return their JSON Schema, committed under `docs/reference/` (ADR 0048).
 - **Heal** a broken locator during replay with one System 1 question (opt-in).
 - **Demo video** of a replay (`replayFlow(cfg, flow, { browser, video: true })`): one `video-<profile>.webm` per
   profile with a step overlay that assertions cannot see (ADR 0032).

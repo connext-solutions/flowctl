@@ -14,6 +14,7 @@ const escalated = (runId: string): ExploreStop => ({
 });
 
 const failed = (runId: string): ExploreStop => ({
+  schemaVersion: 1,
   runId,
   flow: 'exploration',
   env: 'local',

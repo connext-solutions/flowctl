@@ -4,6 +4,7 @@ import { MAX_LEFTOVER, replayView } from '../src/shape.js';
 
 /** The JSON `flow_replay` returns stays small: a run's leftover records are listed up to a cap and counted. */
 const run = (leftover: Leftover[]): RunResult => ({
+  schemaVersion: 1,
   runId: 'r_shape01',
   flow: 'items-crud',
   env: 'stg',
@@ -29,6 +30,7 @@ const left = (n: number): Leftover[] =>
 
 const cleanupOf = (r: RunResult): unknown => {
   const view = replayView({
+    schemaVersion: 1,
     results: [r],
     flows: [],
     passed: 1,

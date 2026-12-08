@@ -5,6 +5,7 @@ import type { RunResult } from '../src/result.js';
 describe('summarize / exitCodeFor', () => {
   it('classifies flaky, failed and errored flows', () => {
     const r = (flow: string, status: RunResult['status']): RunResult => ({
+      schemaVersion: 1,
       runId: 'x',
       flow,
       env: 'local',

@@ -17,6 +17,7 @@ export const CORE_LAYERS = [
   'config',
   'safe-fs',
   'flow',
+  'result-schema',
   'result',
   'browser',
   'run',

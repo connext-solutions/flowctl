@@ -93,6 +93,22 @@ describe('reconcileRun', () => {
     expect(JSON.parse(readFileSync(r.file, 'utf8'))).toEqual(r.classification);
   });
 
+  it('reads a run.json written before schemaVersion and provenance existed, and one that names the version', async () => {
+    const { cfg } = project();
+    const {
+      schemaVersion: _v,
+      provenance: _p,
+      provenanceNotes: _n,
+      ...old
+    } = run({ runId: 'r_old1' });
+    put(runsPath(cfg), 'r_old1/run.json', JSON.stringify(old));
+    saveRun(cfg, run({ runId: 'r_new1', schemaVersion: 1 }));
+    for (const id of ['r_old1', 'r_new1']) {
+      const r = await reconcileRun(cfg, id);
+      expect(r.classification.runId).toBe(id);
+    }
+  });
+
   it('takes the app origin from the run env, so a 5xx of the app is a product bug of medium confidence', async () => {
     const { cfg } = project();
     saveRun(

@@ -1,5 +1,6 @@
 import type { Assertion } from './flow/index.js';
 import type { ErrorKind, ProvenanceStateName } from './foundation/index.js';
+import type { RESULT_SCHEMA_VERSION } from './result-schema.js';
 
 export type { ErrorKind } from './foundation/index.js';
 
@@ -112,6 +113,8 @@ export interface RunProvenance {
 }
 
 export interface RunResult {
+  /** The shape version of this document (`RESULT_SCHEMA_VERSION`, ADR 0048); a `run.json` written before it has none. */
+  schemaVersion: typeof RESULT_SCHEMA_VERSION;
   runId: string;
   flow: string;
   env: string;
@@ -152,6 +155,8 @@ export interface FlowSummary {
 }
 
 export interface ReplaySummary {
+  /** The shape version of the `--json` document, the same number as in each result. */
+  schemaVersion: typeof RESULT_SCHEMA_VERSION;
   results: RunResult[];
   flows: FlowSummary[];
   passed: number;

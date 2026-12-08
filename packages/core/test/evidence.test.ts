@@ -34,6 +34,7 @@ const entry = (step: number): DecisionLogEntry => ({
 });
 
 const result = (runId: string, dir: string): RunResult => ({
+  schemaVersion: 1,
   runId,
   flow: 'f',
   env: 'local',
