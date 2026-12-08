@@ -142,8 +142,8 @@ Add `.flows/.runs/` and `.flows/.auth/` to your `.gitignore`. More examples, wit
 ## Use it from your coding agent
 
 flowctl ships an MCP server (`flowctl-mcp`), so Claude Code, Kiro, Codex or any MCP client can test a feature end to
-end: the agent writes the checks from the spec, flowctl explores, and a passing run is saved as a test. Setup:
-[packages/mcp/README.md](packages/mcp/README.md).
+end: the agent writes the checks from the spec, flowctl explores, and a passing run is saved as a test. Setup for Claude Code, Kiro, Codex and Cursor:
+[docs/agents.md](docs/agents.md); the tools: [packages/mcp/README.md](packages/mcp/README.md).
 
 Exploring needs a System 1 key (`TYPESAFE_API_KEY`) in the agent's environment. Replaying never does. Keep the key
 out of config files, chats and command lines.
@@ -187,6 +187,8 @@ The full rules are in the [guide](docs/guide.md#safety-rules).
 - **`flowctl replay --video`** records a demo video like the one above.
 
 Status of every feature, the flow format, all commands and exit codes: [docs/guide.md](docs/guide.md).
+Every check and its failure condition: [docs/reference/checks.md](docs/reference/checks.md). The `--json` and
+`run.json` fields: [docs/reference/run-result.md](docs/reference/run-result.md). CI: [docs/ci.md](docs/ci.md).
 
 ## Contributing and licence
 
