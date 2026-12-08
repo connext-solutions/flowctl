@@ -156,7 +156,21 @@ export {
   requireTrust,
   type Trusted,
 } from './commands.js';
-export { TrustError, type TrustErrorKind } from './errors.js';
+export { TrustError, type TrustErrorKind, USAGE_KINDS } from './errors.js';
+export {
+  assertCiPin,
+  type BundleReport,
+  type CiPin,
+  exportForCi,
+  type ExportPlan,
+  type ExportRequest,
+  installBundle,
+  parseCiPin,
+  planExport,
+  verifyBundle,
+  verifyInstalled,
+  type VerifyOptions,
+} from './ci/index.js';
 export {
   ByteBudget,
   checkRoot,

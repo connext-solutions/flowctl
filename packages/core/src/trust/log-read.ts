@@ -93,6 +93,7 @@ export function verifyLog(
       );
     if (line.kind === 'rotate') current = verifyRotate(line, current, i);
     if (line.kind === 'replaced') verifyReplaced(line, current, i, lines);
+    if (line.kind === 'export') verifyExport(line, current, i);
   }
   if (fingerprintOf(current) !== owner.fingerprint)
     throw tampered(
@@ -121,6 +122,24 @@ function verifyReplaced(
     throw tampered(
       'log_chain',
       `The replacement record at line ${i} of trust.log is not the owner-signed last line.`,
+    );
+}
+
+/**
+ * Checks an `export` line: signed by the key current at that line.
+ *
+ * @throws {TrustError} `trust_tampered` with detail `log_chain`.
+ */
+function verifyExport(
+  line: Extract<LogLine, { kind: 'export' }>,
+  current: Buffer,
+  i: number,
+): void {
+  const { sig, ...unsigned } = line;
+  if (!verifyMessage(current, lineMessage('export', unsigned), sig))
+    throw tampered(
+      'log_chain',
+      `The export record at line ${i} of trust.log is not signed by the owner key.`,
     );
 }
 
@@ -155,7 +174,7 @@ function verifyRotate(
 }
 
 /**
- * Checks that `doc` is what the log committed: its `head` is the hash of the last `write` line, or of the one before
+ * Checks that `doc` is what the log committed: its `head` is the hash of the last `write` or `export` line, or of the one before
  * it when the last line is a write that never reached `trust.json` (a crash between the log append and the rename).
  *
  * @remarks The one-line tolerance means a `trust.json` put back to the previous version is accepted until the anchor
@@ -168,8 +187,16 @@ export function checkHead(lines: LogLine[], doc: TrustStoreDoc): 0 | 1 {
   const digest = docDigest(doc);
   for (const pending of [0, 1] as const) {
     const at = lines[lines.length - 1 - pending];
-    if (at?.kind !== 'write' || lineHash(at) !== doc.head) continue;
-    if (at.body.docSha256 !== digest)
+    if (
+      (at?.kind !== 'write' && at?.kind !== 'export') ||
+      lineHash(at) !== doc.head
+    )
+      continue;
+    const committed =
+      at.kind === 'export' && doc.ci !== undefined
+        ? at.body.ciDocSha256
+        : at.body.docSha256;
+    if (committed !== digest)
       throw tampered(
         'log_doc_mismatch',
         'trust.json differs from the version trust.log committed; the store was changed outside flowctl.',

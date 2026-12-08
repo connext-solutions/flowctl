@@ -71,5 +71,14 @@ export const USAGE = `Usage:
   flowctl trust key revoke <key id> [--reason <text>] [--config <path>]
                                          revoke a reviewer key; the entry is kept and its approvals fail from the
                                          next store read (interactive)
+  flowctl trust export --for-ci <dir> --layout signed --runner-root <source project root>=<runner path>... [--expires <days>] [--config <path>]
+                                         write a signed bundle of this store for a CI runner (interactive: you
+                                         type a phrase, a nonce and your passphrase); --expires is 1 to 90 days,
+                                         default 30; only the signed layout exists so far
+  flowctl trust verify-bundle <dir> --owner-fingerprint <hex> --expect-layout signed [--min-seq <n>] [--install]
+                                         check a bundle against the owner fingerprint you pin; --install copies
+                                         it into this machine's trust store directory, which must not exist
+                                         (no terminal needed, no config read)
+  Every guarded command takes --ci-pin <fingerprint>:signed; a store installed from a bundle needs it on every run.
 
-Every command except --help, init and trust init needs a trust store: run flowctl trust init once per machine.`;
+Every command except --help, init, trust init and trust verify-bundle needs a trust store: run flowctl trust init once per machine.`;

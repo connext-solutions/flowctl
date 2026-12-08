@@ -46,6 +46,14 @@ export const OPTIONS = {
   spec: { type: 'string' },
   'base-url': { type: 'string' },
   dir: { type: 'string' },
+  'for-ci': { type: 'boolean', default: false },
+  layout: { type: 'string' },
+  'runner-root': { type: 'string', multiple: true },
+  'owner-fingerprint': { type: 'string' },
+  'expect-layout': { type: 'string' },
+  'min-seq': { type: 'string' },
+  install: { type: 'boolean', default: false },
+  'ci-pin': { type: 'string' },
 } as const;
 
 /** The parsed values of {@link OPTIONS}. */
@@ -107,6 +115,8 @@ export const ARITY: Record<Runnable, (n: number) => boolean> = {
   observe: (n) => n === 0,
   reconcile: (n) => n <= 1,
   'trust init': (n) => n === 0,
+  'trust verify-bundle': (n) => n === 1,
+  'trust export': (n) => n === 1,
   'trust hook': (n) => n > 0,
   'trust add env': (n) => n === 1,
   'trust add profile': (n) => n === 3,

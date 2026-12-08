@@ -25,6 +25,9 @@ const UNSUPPORTED = ['destructiveConfirm', 'handWritten'] as const;
 
 const StoredHook = z.object({ value: z.unknown(), sig: z.string() }).strict();
 
+/** What {@link resignStore} needs of a store: its document and the owner-signature check. A bundle's document qualifies. */
+export type Verifiable = Pick<TrustStore, 'data' | 'assertSigned'>;
+
 /** The refusal when a store cannot be verified in full: before a rotation, or before a replacement. */
 export type Unverified = 'rotate_unverified' | 'replace_unverified';
 
@@ -83,7 +86,7 @@ export function openToVerify(
  *   signed section flowctl cannot re-sign yet (`destructiveConfirm`, `handWritten`) is not empty.
  */
 export function resignStore(
-  store: TrustStore,
+  store: Verifiable,
   next?: OwnerKey,
   refusal: Unverified = 'rotate_unverified',
 ): TrustStoreDoc {
@@ -143,12 +146,26 @@ export function resignStore(
     const { sig, ...value } = element;
     return { ...element, sig: check(reviewerSigned(value), sig) };
   });
-  if (d.anchor === undefined) throw unverified('the store names no anchor');
-  const { sig: anchorSig, ...location } = d.anchor;
-  const anchor = {
-    ...d.anchor,
-    sig: check({ id: 'anchor', kind: 'anchor', value: location }, anchorSig),
-  };
+  if (d.anchor === undefined && d.ci === undefined)
+    throw unverified('the store names no anchor');
+  const anchor = (() => {
+    if (d.anchor === undefined) return undefined;
+    const { sig, ...location } = d.anchor;
+    return {
+      ...d.anchor,
+      sig: check({ id: 'anchor', kind: 'anchor', value: location }, sig),
+    };
+  })();
+  const exportSeq =
+    d.exportSeq === undefined
+      ? undefined
+      : {
+          ...d.exportSeq,
+          sig: check(
+            { id: 'exportSeq', kind: 'exportSeq', value: d.exportSeq.value },
+            d.exportSeq.sig,
+          ),
+        };
   const productionOrigins = Object.fromEntries(
     Object.entries(d.productionOrigins).map(([id, p]) => [
       id,
@@ -164,7 +181,8 @@ export function resignStore(
     roots,
     hooks,
     reviewerKeys,
-    anchor,
+    ...(anchor === undefined ? {} : { anchor }),
+    ...(exportSeq === undefined ? {} : { exportSeq }),
     ...(system1 === undefined ? {} : { system1 }),
     ownerFingerprint: next?.fingerprint ?? d.ownerFingerprint,
     ownerPublicKey: next?.publicKey.toString('base64') ?? d.ownerPublicKey,

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { TrustError } from './errors.js';
 import { assertNotInRepository, assertNotMidReplace } from './location.js';
 import { checkAnchor, type StoreAnchor } from './anchor.js';
+import { checkCiDoc } from './ci/doc-check.js';
 import type { LogLine } from './log.js';
 import { readLog } from './log-read.js';
 import { fingerprintOf, type SignedEntry, verifyEntry } from './signing.js';
@@ -37,7 +38,7 @@ export class TrustStore {
     private readonly ownerKey: Buffer | undefined,
     private readonly lines: readonly LogLine[],
     private readonly uncommitted: 0 | 1,
-    private readonly anchored: StoreAnchor,
+    private readonly anchored: StoreAnchor | undefined,
   ) {}
 
   /**
@@ -83,18 +84,31 @@ export class TrustStore {
         `${dir}/trust.log does not start with a genesis line.`,
         'log_genesis',
       );
-    const anchor = checkAnchor(parsed.data, genesis.body, (value, sig) =>
-      verifyEntry(
-        key ?? Buffer.alloc(0),
-        { id: 'anchor', kind: 'anchor', value },
-        sig,
-      ),
-    );
+    const anchor =
+      parsed.data.ci === undefined
+        ? checkAnchor(parsed.data, genesis.body, (value, sig) =>
+            verifyEntry(
+              key ?? Buffer.alloc(0),
+              { id: 'anchor', kind: 'anchor', value },
+              sig,
+            ),
+          )
+        : checkCiDoc(parsed.data, key, log, pending);
     return new TrustStore(dir, parsed.data, key, log, pending, anchor);
   }
 
-  /** The store's verified anchor. */
+  /**
+   * The store's verified anchor.
+   *
+   * @throws {TrustError} `trust_entry_invalid` for an installed CI store, which has none (its second head is the
+   *   manifest's `trustLogHead`); every command that reads the anchor refuses a `ci` store first.
+   */
   get anchor(): StoreAnchor {
+    if (this.anchored === undefined)
+      throw new TrustError(
+        'trust_entry_invalid',
+        'A CI store has no anchor; it changes only by a new export from the owner machine.',
+      );
     return this.anchored;
   }
 
