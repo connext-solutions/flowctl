@@ -125,7 +125,7 @@ function mapRoots(store: TrustStore, values: string[]) {
  * @param now the clock of the bundle's `createdAt` and `expires`.
  * @remarks Built so far: the `signed` layout, one runner path per project, and no `--force-new`, `--keep-root` or
  *   `--store-dir`. A store with `destructiveConfirm` or `handWritten` entries is refused, because nothing verifies
- *   them yet (ADR 0062).
+ *   them yet (ADR 0049).
  * @throws {TrustError} `layout_invalid`, `expires_invalid`, `bundle_dir_not_empty`, `runner_root_invalid`,
  *   `export_root_outside_project`, `trust_entry_invalid` (a `ci` store, an unsupported section, a bundle directory
  *   inside the store), `trust_tampered` (`export_unverified`) when a signed entry does not verify.
@@ -157,7 +157,7 @@ export function planExport(
     if (store.data[section].length > 0)
       throw new TrustError(
         'trust_entry_invalid',
-        `The ${section} section cannot be exported yet; remove it or wait for the next slice (ADR 0062).`,
+        `The ${section} section cannot be exported yet; remove it or wait for the next slice (ADR 0049).`,
       );
   const dir = checkDir(store, req.dir);
   const { runnerRoots, sources } = mapRoots(store, req.runnerRoots);

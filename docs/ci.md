@@ -1,25 +1,73 @@
-# Run flowctl in CI
+# Running flowctl in CI
 
-Saved flows replay with no model, so CI needs no API key. This page shows a GitHub Actions job. Other CI
-systems need the same four steps: install, install a browser, start the app, run `flowctl replay`.
+A CI runner has no owner key and no terminal, so it cannot make trust decisions. The owner decides on their own
+machine and ships the result to the runner as a signed bundle (ADR 0025, ADR 0049). This page covers what is built:
+the `signed` layout for hosted runners.
 
-## Before you start
+## What is built and what is not
 
-- Commit the flows (`.flows/*.yaml`) and `flowctl.config.yaml`. Keep `.flows/.runs/` and `.flows/.auth/` in
-  `.gitignore`.
-- A flow that needs a logged-in user needs a saved session. Sessions are saved by a person with
-  `flowctl login` and are not committed. For CI, point the flows at a test environment you may change and
-  provide the session through your own secret handling, or use flows that do not need a login.
-- flowctl refuses to run against an environment its trust store classes as `production`.
-- The trust store on a CI runner is the hard part. ADR 0025 describes a CI layout (a store owned by another
-  user than the job and not writable by it, otherwise the run ends with `store_writable_in_ci`). The commands
-  that provision it (`flowctl trust ci`, `trust export --for-ci`) are specified there but are not in the CLI
-  yet (`flowctl --help` lists what exists). Until then, running flowctl in CI needs a store you provision
-  yourself, and this page cannot give you a tested recipe. The workflow below shows the rest of the job.
+Built: `flowctl trust export --for-ci`, `flowctl trust verify-bundle` with `--install`, and `--ci-pin` on guarded
+commands. Not built yet: the `uid` layout (a root-owned store on a self-hosted runner), `flowctl trust ci`
+(`--enforce-classification`, `--off`), and `--ci-pin` for the MCP server, which cannot use a CI store yet.
+A source store that has destructive confirmations (`trust add destructive`) cannot be exported yet.
 
-## GitHub Actions
+## What the signed layout protects
 
-This workflow is a starting point. It has not been run end to end by the flowctl project.
+It protects delivery. A bundle that was altered, swapped, expired or signed by another key is refused, and every
+entry in it is checked against your public key. A pull request that changes only repository files cannot add a
+consent. It does not protect against code that runs as the job user (it can replace the whole store), a pull request
+that edits the workflow, `sudo` on the runner, or a flowctl binary built from the checked-out tree. The export asks
+you to type a phrase that says so.
+
+## Recipe
+
+1. On the owner machine, with the project registered in your trust store (`flowctl trust add project`), and every
+   flow hook consented (`flowctl trust hook`), export a bundle. The runner path is where the job checks the project
+   out; it must be absolute and exact, and a job in any other directory ends `project_not_trusted`.
+
+   ```
+   flowctl trust export --for-ci ./ci-bundle --layout signed \
+     --runner-root "$(pwd)=/home/runner/work/app/app" --expires 30
+   ```
+
+   It shows what it copies, asks for the phrase, a nonce and your passphrase, and prints `bundleId`, `bundleSeq`,
+   `ownerFingerprint` and the file hashes. The bundle holds no secret, but `trust.log` and the copied entries are
+   readable by whoever gets it.
+
+2. Store the bundle where the runner can fetch it (an artifact or a private repository), and store the fingerprint
+   and layout in a variable a pull request cannot edit, for example `FLOWCTL_CI_PIN=<ownerFingerprint>:signed`.
+   Raise a `--min-seq` variable at each export to refuse older bundles.
+
+3. In the first step of the job, before any step that runs repository code, install the bundle:
+
+   ```
+   flowctl trust verify-bundle ./ci-bundle \
+     --owner-fingerprint "$FINGERPRINT" --expect-layout signed --min-seq "$MIN_SEQ" --install
+   ```
+
+   It writes the store into the runner's default store directory (`~/.config/flowctl`) and refuses to overwrite one.
+   Without `--install` it only checks.
+
+4. Pass the pin on every guarded command:
+
+   ```
+   flowctl replay --ci-pin "$FLOWCTL_CI_PIN" --env staging
+   ```
+
+   Each run checks the bundle again. A missing pin ends `ci_pin_missing`; a pin that differs, or a pin with a store
+   that has no `ci` section, ends `ci_pin_mismatch`. A bundle ends `bundle_expired` after `--expires` days: export a
+   new one.
+
+5. Run flowctl from a trusted ref in a separate earlier job, and run pull-request code (the app, its tests and
+   installs) only in another job, so the job that uses the store runs none of it.
+
+A CI store is read-only: `trust add`, `trust hook` and the other trust commands refuse on it. Hook consent in CI is
+by the digests you consented to before exporting.
+
+## A full GitHub Actions job
+
+A starting point that has not been run end to end. The bundle step comes first, before any step that runs repository
+code (step 5 above says to run pull-request code in a separate job).
 
 ```yaml
 name: flows
@@ -34,6 +82,11 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Install the trust bundle
+        run: npx flowctl trust verify-bundle ./ci-bundle --owner-fingerprint "$FINGERPRINT" --expect-layout signed --min-seq "$MIN_SEQ" --install
+        env:
+          FINGERPRINT: ${{ vars.FLOWCTL_OWNER_FINGERPRINT }}
+          MIN_SEQ: ${{ vars.FLOWCTL_MIN_SEQ }}
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Start the app
@@ -41,7 +94,9 @@ jobs:
       - name: Wait for the app
         run: npx wait-on http://localhost:4200
       - name: Replay flows
-        run: npx flowctl replay --json > flowctl-result.json
+        env:
+          FLOWCTL_CI_PIN: ${{ vars.FLOWCTL_CI_PIN }}
+        run: npx flowctl replay --ci-pin "$FLOWCTL_CI_PIN" --json > flowctl-result.json
       - name: Summarise
         if: always()
         run: |
@@ -58,15 +113,4 @@ jobs:
           retention-days: 7
 ```
 
-Replace `npm run start:ci` and the `wait-on` URL with how your app starts. `fetch-depth: 0` is needed because
-the trust store checks the project's git identity.
-
-## What to expect
-
-- Exit `0`: every flow passed. Exit `1`: a flow failed or was flaky. Exit `2`: an error, such as the app not
-  running or an expired session; fix the setup, it is not a product bug. Exit `3`: a trust refusal.
-- A replay without `--heal` calls no model. `system1` is absent from every result in `flowctl-result.json`.
-- The uploaded `.runs/` folder holds a trace per failed run. Open it with `npx playwright show-trace`. The default
-  trace has no DOM, headers, cookies or bodies, so it is safe to attach to a bug (ADR 0030).
-
-Result fields are described in [run-result.md](reference/run-result.md).
+Result fields: [run-result.md](reference/run-result.md).
