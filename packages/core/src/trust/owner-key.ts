@@ -23,6 +23,7 @@ import {
 } from './key-file.js';
 import { assertNotInRepository } from './location.js';
 import {
+  bundleMessage,
   entryBytes,
   fingerprintOf,
   lineMessage,
@@ -44,7 +45,12 @@ export interface OwnerKey {
   /** Ed25519 signature (base64) over `"flowctl-entry-v1\n"` + canonical `{id, kind, value}`. */
   signEntry(entry: SignedEntry): string;
   /** Ed25519 signature (base64) of a signed `trust.log` line of `kind`, over {@link lineMessage}. */
-  signLine(kind: 'genesis' | 'rotate' | 'replaced', unsigned: unknown): string;
+  signLine(
+    kind: 'genesis' | 'rotate' | 'replaced' | 'export',
+    unsigned: unknown,
+  ): string;
+  /** Ed25519 signature (base64) of a CI bundle manifest, over `"flowctl-bundle-v1\n"` + its bytes. */
+  signBundle(manifest: Buffer): string;
 }
 
 /**
@@ -215,6 +221,8 @@ function unlocked(seed: Buffer): OwnerKey {
       sign(null, entryBytes(entry), privateKey).toString('base64'),
     signLine: (kind, unsigned) =>
       sign(null, lineMessage(kind, unsigned), privateKey).toString('base64'),
+    signBundle: (manifest) =>
+      sign(null, bundleMessage(manifest), privateKey).toString('base64'),
   };
 }
 

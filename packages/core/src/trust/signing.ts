@@ -22,6 +22,10 @@ export const fingerprintOf = (publicKey: Buffer): string =>
 export const lineMessage = (kind: string, unsigned: unknown): Buffer =>
   Buffer.from(`flowctl-${kind}-v1\n${canonicalJson(unsigned)}`);
 
+/** The bytes the owner signature of a CI bundle covers: `"flowctl-bundle-v1\n"` + the manifest bytes. */
+export const bundleMessage = (manifest: Buffer): Buffer =>
+  Buffer.concat([Buffer.from('flowctl-bundle-v1\n'), manifest]);
+
 /**
  * The bytes an owner signature covers: `"flowctl-entry-v1\n"` + canonical `{id, kind, value}`. The entry
  * signature does not cover the chain head (ADR 0025 Amendment 2026-11-02 s.5).

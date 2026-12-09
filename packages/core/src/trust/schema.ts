@@ -103,6 +103,28 @@ const System1Entry = z
   })
   .strict();
 
+const Hex64 = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * The `ci` section of a store exported for a runner, owner-signed as the scalar singleton `ci` (ADR 0025 Amendment
+ * 2026-11-02 sections 1 and 5): the layout, the bundle it came with, the owner fingerprint and its expiry.
+ */
+export const CiSection = z
+  .object({
+    layout: z.enum(['uid', 'signed']),
+    bundleId: z.string().uuid(),
+    bundleSeq: z.number().int().min(1),
+    ownerFingerprint: Hex64,
+    expires: z.string(),
+    sig: z.string(),
+  })
+  .strict();
+
+/** The number of the last bundle the owner exported from this store, owner-signed as the scalar `exportSeq`. */
+const ExportSeq = z
+  .object({ value: z.number().int().min(1), sig: z.string() })
+  .strict();
+
 export const TrustMarker = z.enum(['ci', 'test']);
 
 /**
@@ -136,6 +158,8 @@ export const TrustStoreSchema = z
     ownerPublicKey: z.string().optional(),
     anchor: AnchorEntry.optional(),
     head: z.string().optional(),
+    ci: CiSection.optional(),
+    exportSeq: ExportSeq.optional(),
   })
   .strict();
 

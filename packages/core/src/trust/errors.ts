@@ -1,6 +1,6 @@
 /**
- * Trust-refusal kinds (ADR 0025 section 8). The CLI maps them to exit codes: `passphrase_too_short` is a
- * usage error (exit 2), every other kind is a trust refusal (exit 3). So far the read + validate path and
+ * Trust-refusal kinds (ADR 0025 section 8). The CLI maps them to exit codes: the kinds of {@link USAGE_KINDS} are
+ * usage errors (exit 2), every other kind is a trust refusal (exit 3). So far the read + validate path and
  * the owner key are covered; the anchor, bundle and ledger kinds arrive with their chunks.
  *
  * @remarks `key_exists`, `key_missing`, `key_write_failed`, `key_unlock_failed`, `key_params_unsupported` and
@@ -34,6 +34,21 @@ export type TrustErrorKind =
   | 'replace_unverified'
   | 'store_replaced'
   | 'ledgers_invalid'
+  | 'layout_invalid'
+  | 'runner_root_invalid'
+  | 'export_root_outside_project'
+  | 'bundle_dir_not_empty'
+  | 'expires_invalid'
+  | 'ci_pin_invalid'
+  | 'ci_pin_missing'
+  | 'ci_pin_mismatch'
+  | 'bundle_unsigned'
+  | 'bundle_signature_invalid'
+  | 'bundle_file_mismatch'
+  | 'bundle_fingerprint_mismatch'
+  | 'bundle_layout_mismatch'
+  | 'bundle_expired'
+  | 'bundle_seq_below_min'
   | 'renew_digest_changed';
 
 /**
@@ -53,3 +68,14 @@ export class TrustError extends Error {
     super(message);
   }
 }
+
+/** The kinds that are usage errors (exit 2): the option or its value is wrong, not the trust store (ADR 0025 section 8). */
+export const USAGE_KINDS: readonly TrustErrorKind[] = [
+  'passphrase_too_short',
+  'layout_invalid',
+  'runner_root_invalid',
+  'export_root_outside_project',
+  'bundle_dir_not_empty',
+  'expires_invalid',
+  'ci_pin_invalid',
+];

@@ -1,3 +1,4 @@
+import { assertCiPin } from './ci/pin.js';
 import { TrustError } from './errors.js';
 import { flowsRootFor, projectFor } from './registry.js';
 import type { TrustStore } from './store.js';
@@ -15,7 +16,7 @@ import type { TrustStore } from './store.js';
  * A `storeOnly` command needs the store but not this project's entry: `trust add project` is how a checkout gets
  * one.
  *
- * @remarks `--version` and `trust verify-bundle` are unguarded in the ADR but do not exist yet. Every MCP tool
+ * @remarks `--version` is unguarded in the ADR but does not exist yet; `trust verify-bundle` is unguarded and writes only with `--install`. Every MCP tool
  *   is listed here as `mcp <tool>`, guarded with no exception; the MCP server registers exactly these tools.
  * @see docs/adr/0025-trust-store.md
  */
@@ -28,6 +29,8 @@ export const COMMANDS = {
   observe: { guarded: true },
   reconcile: { guarded: true },
   'trust init': { guarded: false },
+  'trust verify-bundle': { guarded: false },
+  'trust export': { guarded: true, storeOnly: true },
   'trust hook': { guarded: true },
   'trust add env': { guarded: true },
   'trust add profile': { guarded: true },
@@ -76,12 +79,15 @@ export interface Trusted {
  * The check every guarded command runs first: a store exists, and this checkout and its flows directory are
  * registered in it with owner-signed entries.
  *
+ * @param ciPin the per-run `--ci-pin`; a store exported for a CI runner needs it and a store without one refuses it
+ *   ({@link assertCiPin}). A caller with no such option (the MCP server) passes none and so cannot use a `ci` store.
  * @throws {TrustError} `trust_missing` (detail `no_store`, `no_project` or `no_flows_root`) with the command
- *   that fixes it; `trust_tampered` for an entry that is not owner-signed.
+ *   that fixes it; `trust_tampered` for an entry that is not owner-signed; the refusals of {@link assertCiPin}.
  */
 export function requireTrust(
   store: TrustStore | undefined,
   t: { projectDir: string; flowsDir: string },
+  ciPin?: string,
 ): Trusted {
   if (store === undefined)
     throw new TrustError(
@@ -89,6 +95,7 @@ export function requireTrust(
       'There is no trust store on this machine. Run: flowctl trust init',
       'no_store',
     );
+  assertCiPin(store, ciPin);
   const project = projectFor(store, t.projectDir);
   if (project === undefined)
     throw new TrustError(
@@ -108,14 +115,19 @@ export function requireTrust(
 /**
  * The check of a `storeOnly` guarded command: a store exists. The project need not be registered yet.
  *
- * @throws {TrustError} `trust_missing` (detail `no_store`) with the command that fixes it.
+ * @throws {TrustError} `trust_missing` (detail `no_store`) with the command that fixes it; the refusals of
+ *   {@link assertCiPin}.
  */
-export function requireStore(store: TrustStore | undefined): TrustStore {
+export function requireStore(
+  store: TrustStore | undefined,
+  ciPin?: string,
+): TrustStore {
   if (store === undefined)
     throw new TrustError(
       'trust_missing',
       'There is no trust store on this machine. Run: flowctl trust init',
       'no_store',
     );
+  assertCiPin(store, ciPin);
   return store;
 }

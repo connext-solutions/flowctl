@@ -136,7 +136,18 @@ export {
   TrustError,
   type TrustErrorKind,
   type TrustStore,
+  USAGE_KINDS,
   validateInit,
+  assertCiPin,
+  type BundleReport,
+  type CiPin,
+  exportForCi,
+  type ExportPlan,
+  type ExportRequest,
+  installBundle,
+  planExport,
+  verifyBundle,
+  type VerifyOptions,
 } from './trust/index.js';
 export {
   System1Client,

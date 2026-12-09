@@ -63,6 +63,22 @@ export const LineSchema = z.discriminatedUnion('kind', [
     .object({
       seq: z.number().int().min(0),
       prev: Hex64,
+      kind: z.literal('export'),
+      body: z
+        .object({
+          bundleId: z.string().uuid(),
+          bundleSeq: z.number().int().min(1),
+          docSha256: Hex64,
+          ciDocSha256: Hex64,
+        })
+        .strict(),
+      sig: Sig,
+    })
+    .strict(),
+  z
+    .object({
+      seq: z.number().int().min(0),
+      prev: Hex64,
       kind: z.literal('rotate'),
       body: z
         .object({
@@ -79,7 +95,7 @@ export const LineSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * One `trust.log` line. `genesis`, `rotate` and `replaced` are owner-signed; `write` records the digest of the document
+ * One `trust.log` line. `genesis`, `rotate`, `export` and `replaced` are owner-signed; `write` records the digest of the document
  * it committed. A `genesis` of a store made by `trust init --replace` names the old fingerprint and head (`replaces`);
  * `replaced` ends the old store's log (Amendment 2026-11-02 section 6).
  */
@@ -126,6 +142,25 @@ export function genesisLine(
     },
   };
   return { ...unsigned, sig: key.signLine('genesis', unsigned) };
+}
+
+/**
+ * The owner-signed `export` line that ends the log of a source store and of the bundle made from it: `docSha256` is the
+ * digest of the source document that follows the export, `ciDocSha256` that of the document in the bundle (the two
+ * differ, so the line commits both).
+ */
+export function exportLine(
+  key: OwnerKey,
+  last: LogLine,
+  body: Extract<LogLine, { kind: 'export' }>['body'],
+): Extract<LogLine, { kind: 'export' }> {
+  const unsigned = {
+    seq: last.seq + 1,
+    prev: lineHash(last),
+    kind: 'export' as const,
+    body,
+  };
+  return { ...unsigned, sig: key.signLine('export', unsigned) };
 }
 
 /** The `write` line that commits `doc` after `last`. */

@@ -13,6 +13,7 @@ import {
   newStoreId,
   genesisLine,
   lineHash,
+  type LogLine,
   writeLine,
 } from './log.js';
 import type { OwnerKey } from './owner-key.js';
@@ -153,15 +154,26 @@ export function commitLatestRevision(
   }
 }
 
-/** The write of {@link replaceStoreDoc} once its checks passed, with the lock held: log line, renames, anchor. */
-function commit(dir: string, now: TrustStore, doc: TrustStoreDoc): void {
+/**
+ * The write of {@link replaceStoreDoc} once its checks passed, with the lock held: log line, renames, anchor.
+ *
+ * @internal Also the commit of an export (`ci/export.ts`), which passes the owner-signed `export` line it already put
+ *   in the bundle; `trust/index.ts` does not export it.
+ * @param line the line to append instead of the `write` line of `doc`.
+ */
+export function commit(
+  dir: string,
+  now: TrustStore,
+  doc: TrustStoreDoc,
+  line?: LogLine,
+): void {
   const committed = [...now.log];
   const last = committed.at(-1);
   if (last === undefined)
     throw new TrustError('trust_tampered', 'trust.log is empty.', 'log_chain');
   const next = normalize({ ...doc, anchor: now.data.anchor });
-  const line = writeLine(last, next);
-  const target = { head: lineHash(line), seq: line.seq };
+  const appended = line ?? writeLine(last, next);
+  const target = { head: lineHash(appended), seq: appended.seq };
   const anchor = now.anchor;
   const pending = beginAnchor(
     anchor,
@@ -169,7 +181,7 @@ function commit(dir: string, now: TrustStore, doc: TrustStoreDoc): void {
     target,
     now.data.ownerFingerprint ?? '',
   );
-  replaceFile(dir, LOG_FILE, logText([...committed, line]));
+  replaceFile(dir, LOG_FILE, logText([...committed, appended]));
   replaceFile(dir, STORE_FILE, serialize(next, target.head));
   try {
     finishAnchor(anchor.location, pending, target);

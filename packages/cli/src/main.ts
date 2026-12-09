@@ -4,6 +4,7 @@ import {
   cleanupRun,
   COMMANDS,
   ConfigError,
+  defaultStoreDir,
   effectiveConfig,
   FlowError,
   type LoadedConfig,
@@ -15,6 +16,7 @@ import {
   type Trusted,
   TrustError,
   type TrustStore,
+  USAGE_KINDS,
 } from '@flowctl/core';
 import {
   ARITY,
@@ -37,6 +39,7 @@ import {
   trustAddProject,
   trustHook,
 } from './trust-cmd.js';
+import { trustExport, trustVerifyBundle } from './trust-ci.js';
 import { trustInit } from './trust-init.js';
 import { trustReplace } from './trust-replace.js';
 import { trustAddOrigin } from './trust-origin.js';
@@ -102,8 +105,11 @@ const setting =
     return 0;
   };
 
+/** `trust verify-bundle` reads no config: a runner installs its store before it has any project to read. */
+const NO_CONFIG = 'trust verify-bundle';
+
 const HANDLERS: Record<
-  Exclude<Runnable, 'init'>,
+  Exclude<Runnable, 'init' | typeof NO_CONFIG>,
   (c: Ctx) => Promise<number> | number
 > = {
   replay: ({ cfg, args, values, trusted }) =>
@@ -138,6 +144,10 @@ const HANDLERS: Record<
       write,
       values['anchor-dir'],
     );
+    return 0;
+  },
+  'trust export': (c) => {
+    trustExport(storeOf(c), c.args, c.values, write);
     return 0;
   },
   'trust hook': (c) => {
@@ -236,18 +246,24 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     return usageError(name, positionals);
   try {
     if (name === 'init') return initCmd(values, write);
+    if (name === NO_CONFIG) {
+      trustVerifyBundle(args, values, defaultStoreDir(), write);
+      return 0;
+    }
     let cfg = loadConfig(values.config);
     const command: { guarded: boolean; storeOnly?: true } = COMMANDS[name];
     const opened = command.guarded ? openFor(name, deps) : undefined;
     let store: TrustStore | undefined;
     let trusted: Trusted | undefined;
     if (opened === MID_ROTATION) store = undefined;
-    else if (command.storeOnly === true) store = requireStore(opened);
+    else if (command.storeOnly === true)
+      store = requireStore(opened, values['ci-pin']);
     else if (command.guarded)
-      trusted = requireTrust(opened, {
-        projectDir: cfg.root,
-        flowsDir: cfg.flowsPath,
-      });
+      trusted = requireTrust(
+        opened,
+        { projectDir: cfg.root, flowsDir: cfg.flowsPath },
+        values['ci-pin'],
+      );
     if (trusted !== undefined) {
       const effective = effectiveConfig(cfg, trusted);
       for (const w of effective.warnings)
@@ -258,7 +274,7 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
   } catch (e) {
     if (e instanceof TrustError) {
       process.stderr.write(`flowctl: ${e.kind}: ${e.message}\n`);
-      return e.kind === 'passphrase_too_short' ? 2 : 3;
+      return USAGE_KINDS.includes(e.kind) ? 2 : 3;
     }
     if (e instanceof RunError) {
       process.stderr.write(

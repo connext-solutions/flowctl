@@ -103,6 +103,16 @@ const ARGV: Record<Guarded, string[]> = {
     'destructive',
     'items-create',
   ],
+  'trust export': [
+    'trust',
+    'export',
+    '--for-ci',
+    '/nonexistent/bundle',
+    '--layout',
+    'signed',
+    '--runner-root',
+    '/a=/b',
+  ],
   'trust add system1': [
     'trust',
     'add',
