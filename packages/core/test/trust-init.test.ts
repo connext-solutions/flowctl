@@ -266,7 +266,12 @@ describe('guarded commands', () => {
       .filter(([, c]) => !c.guarded)
       .map(([name]) => name)
       .sort();
-    expect(unguarded).toEqual(['--help', 'init', 'trust init', 'trust verify-bundle']);
+    expect(unguarded).toEqual([
+      '--help',
+      'init',
+      'trust init',
+      'trust verify-bundle',
+    ]);
   });
 
   it('refuses with trust_missing when the store, the project or the flows root is missing', () => {
