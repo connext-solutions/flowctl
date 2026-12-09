@@ -114,3 +114,24 @@ jobs:
 ```
 
 Result fields: [run-result.md](reference/run-result.md).
+## GitHub Action
+
+The repository root holds a composite action, `action.yml`, that does steps 3 and 4 of the recipe: it installs a
+pinned `@flowctl/cli`, installs the bundle with `trust verify-bundle --install`, installs Chromium, then runs
+`flowctl replay --ci-pin`. It can also write a SARIF or JUnit report.
+
+```yaml
+- uses: connext-solutions/flowctl@<commit sha>
+  with:
+    bundle-path: ./ci-bundle
+    owner-fingerprint: ${{ vars.FLOWCTL_OWNER_FINGERPRINT }}
+    ci-pin: ${{ vars.FLOWCTL_CI_PIN }}
+    min-seq: ${{ vars.FLOWCTL_MIN_SEQ }}
+    env: staging
+    report: sarif
+    report-file: flowctl.sarif
+```
+
+Pin the action to a commit and the `version` input to a release. Inputs reach the shell only through `env:`
+(`scripts/action.test.mjs` checks this). The action has not been run on a real GitHub runner yet, and it starts
+the app for you in no way: start it in an earlier step.
