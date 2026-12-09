@@ -161,6 +161,12 @@ ask System 1, `decisions.jsonl`. By default the trace records actions, timings, 
 DOM, headers, cookies or bodies, and secret values show as `***` (ADR 0030). `flowctl replay --trace full` adds
 DOM snapshots for debugging; never share that trace.
 
+**CI reports.** `flowctl replay --report sarif|junit --report-file <path>` also writes a SARIF 2.1.0 or JUnit XML
+file from the run results (ADR 0047): a failed assertion or step is a result or `failure` with the flow, the
+assertion and what was found, an `error` run carries its kind and hint, and a passed run is a JUnit `testcase`.
+The path must be inside the current or flows directory and end in `.sarif`, `.sarif.json` or `.xml`. The verdict and
+exit code do not change.
+
 **Demo videos.** `flowctl replay <flow> --video` records `video-<profile>.webm` per profile, with a box that shows
 each step before it runs, a cursor on its target, and the result at the end (ADR 0032). The box is invisible to
 assertions and locators. Steps are slowed down so they can be read, and a flow with a secret input is refused:

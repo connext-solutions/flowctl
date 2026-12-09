@@ -4,7 +4,8 @@ export const USAGE = `Usage:
                                          scaffold flowctl.config.yaml, an example flow in .flows/ and the
                                          .gitignore lines in the current (or --dir) project; never overwrites,
                                          needs no trust store
-  flowctl replay [name...] [--tag <tag>] [--env <env>] [--repeat <n>] [--heal [--accept-heals]] [--json] [--headed] [--trace safe|full] [--video] [--config <path>]
+  flowctl replay [name...] [--tag <tag>] [--env <env>] [--repeat <n>] [--heal [--accept-heals]] [--json] [--headed] [--trace safe|full] [--video]
+                  [--report sarif|junit --report-file <path>] [--config <path>]
   flowctl login <profile> [--env <env>] [--config <path>]
   flowctl cleanup <run id> [--json] [--config <path>]
                                          remove the records a replay on a shared env created and left (from its

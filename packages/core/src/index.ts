@@ -166,6 +166,13 @@ export {
   type ObserveOptions,
   type ObserveSummary,
 } from './observe/index.js';
+export {
+  formatReport,
+  REPORT_FORMATS,
+  reportPath,
+  writeReport,
+  type ReportFormat,
+} from './report/index.js';
 export { saveExploration, type SaveOptions, type SaveResult } from './save.js';
 export {
   type ClassEvidence,

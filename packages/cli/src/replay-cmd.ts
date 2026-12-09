@@ -5,19 +5,47 @@ import {
   findFlowsWithErrors,
   type LoadedConfig,
   replayMany,
+  REPORT_FORMATS,
+  type ReportFormat,
+  reportPath,
   resolveEnv,
   summarize,
   type TrustStore,
+  writeReport,
 } from '@flowctl/core';
 import { traceMode, videoMode, type Values } from './argv.js';
 import { formatSummary, invalidFlowResult } from './summary.js';
 
 /**
+ * The report `--report` and `--report-file` ask for, checked before any run starts so a bad path costs no replay.
+ *
+ * @throws {ConfigError} when only one of the two is given, the format is unknown or the path is refused.
+ * @see docs/adr/0047-replay-report-formats.md
+ */
+function reportOf(
+  cfg: LoadedConfig,
+  values: Values,
+): { format: ReportFormat; file: string } | undefined {
+  const { report, 'report-file': file } = values;
+  if (report === undefined && file === undefined) return undefined;
+  if (file === undefined) throw new ConfigError('--report needs --report-file');
+  if (report === undefined)
+    throw new ConfigError('--report-file needs --report');
+  const format = REPORT_FORMATS.find((f) => f === report);
+  if (format === undefined)
+    throw new ConfigError(
+      `--report must be ${REPORT_FORMATS.join(' or ')}, not ${JSON.stringify(report)}`,
+    );
+  reportPath(cfg, format, file);
+  return { format, file };
+}
+
+/**
  * `flowctl replay [name...]`: finds the flows, replays them (`--repeat` times) and prints the summary, as text or
- * as `--json`. Invalid flow files are reported as failed results beside the runs.
+ * as `--json`, and writes the `--report` file. Invalid flow files are reported as failed results beside the runs.
  *
  * @returns the exit code of the summary.
- * @throws {ConfigError} when `--repeat` is not a positive integer; {@link FlowError} when no flow matched.
+ * @throws {ConfigError} when `--repeat` is not a positive integer or `--report` and `--report-file` are refused; {@link FlowError} when no flow matched.
  */
 export async function replayCmd(
   cfg: LoadedConfig,
@@ -33,6 +61,7 @@ export async function replayCmd(
   const repeat = Number(values.repeat);
   if (!Number.isInteger(repeat) || repeat < 1)
     throw new ConfigError('--repeat must be a positive integer');
+  const report = reportOf(cfg, values);
   const { flows, errors } = findFlowsWithErrors(
     cfg.flowsPath,
     Object.keys(cfg.profiles),
@@ -58,6 +87,8 @@ export async function replayCmd(
     ...ran.results,
     ...errors.map((e) => invalidFlowResult(e, env)),
   ]);
+  if (report !== undefined)
+    writeReport(cfg, report.format, summary, report.file);
   write(
     values.json
       ? `${JSON.stringify(summary, null, 2)}\n`

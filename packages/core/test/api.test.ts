@@ -20,6 +20,7 @@ it('exposes exactly the documented runtime interface', () => {
     'LOCALE_PATTERN',
     'MAX_DETAIL_CHARS',
     'MCP_TOOLS',
+    'REPORT_FORMATS',
     'RunError',
     'RunSession',
     'StepError',
@@ -58,6 +59,7 @@ it('exposes exactly the documented runtime interface', () => {
     'findConfig',
     'findFlows',
     'findFlowsWithErrors',
+    'formatReport',
     'freeChecks',
     'initProject',
     'initTrust',
@@ -91,6 +93,7 @@ it('exposes exactly the documented runtime interface', () => {
     'replaceStore',
     'replayFlow',
     'replayMany',
+    'reportPath',
     'requireStore',
     'requireTrust',
     'resolveEnv',
@@ -112,5 +115,6 @@ it('exposes exactly the documented runtime interface', () => {
     'validateReason',
     'verify',
     'writeAppMap',
+    'writeReport',
   ]);
 });

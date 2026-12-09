@@ -4,6 +4,7 @@ The flowctl engine: everything except the command line and the MCP transport.
 
 - **Replay** a recorded flow with no model and decide the verdict from assertions (`replayFlow`, `replayMany`, `summarize`, `exitCodeFor`).
 - **Explore** a new flow with a System 1 model driving the browser and the orchestrator stepping in on escalation (`Exploration`; the System 1 driver comes from `createDriver`, `System1Client.fromConfig` is its deprecated name), then **save** it after a confirming model-free replay (`saveExploration`).
+- **Report** a replay: `formatReport(format, summary)` gives SARIF 2.1.0 or JUnit XML from a `ReplaySummary` (pure, no evidence read), `reportPath` and `writeReport` check and write the file inside the project (ADR 0047).
 - **Observe** an app (early): a read-only, breadth-first crawl that returns an `AppMap` and writes `appmap.json` into the run directory (`observe`), and its compact summary (`observeSummary`); `appMapPath` and `writeAppMap` check and write a copy inside the flows directory (ADR 0033).
 - **Reconcile** a project's runs (early): `reconcileRun` classes a failed or errored run from its `run.json` (with an optional code folder, `AppMap` and markdown spec folder) and writes `classification.json` into its run directory (ADR 0036); `reconcileGaps` writes the coverage gaps between code, one crawl and the spec as `gaps.json` and `gaps.md` (ADR 0037); `GAP_KINDS` lists the kinds in report order. Advice, never a verdict.
 - **Heal** a broken locator during replay with one System 1 question (opt-in).
