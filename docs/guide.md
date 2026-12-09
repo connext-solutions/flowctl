@@ -156,7 +156,7 @@ a guard that stopped the run, the wall-clock budget) · `3` a trust refusal. Eve
 that says what to do; the kinds are listed in [CONTEXT.md](CONTEXT.md#error-kinds).
 
 Evidence per run is in `<flowsDir>/.runs/<runId>/`: `trace-<profile>.zip` (open with
-`npx playwright show-trace <file>`), `final.png`, `network.json`, `console.json`, `run.json`, and for runs that
+`npx playwright show-trace <file>`), `final.png`, `network.json`, `console.json`, `run.json` (described in [run-result.md](reference/run-result.md)), and for runs that
 ask System 1, `decisions.jsonl`. By default the trace records actions, timings, URLs and console output but no
 DOM, headers, cookies or bodies, and secret values show as `***` (ADR 0030). `flowctl replay --trace full` adds
 DOM snapshots for debugging; never share that trace.

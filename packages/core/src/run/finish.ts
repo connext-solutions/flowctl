@@ -1,6 +1,7 @@
 import type { LoadedConfig, ResolvedEnv } from '../config.js';
 import { weakLocators, type Flow, type Step } from '../flow/index.js';
 import type { HealProposal, RunProvenance, RunResult } from '../result.js';
+import { RESULT_SCHEMA_VERSION } from '../result-schema.js';
 import type { HookSession } from '../trust/index.js';
 import type { Evidence } from './evidence.js';
 import { system1Metrics } from './metrics.js';
@@ -118,6 +119,7 @@ export async function finishRun(
             }
           : judged;
   const result: RunResult = {
+    schemaVersion: RESULT_SCHEMA_VERSION,
     runId: run.runId,
     flow: run.flow.name,
     env: run.env.name,

@@ -34,6 +34,24 @@ afterEach(() => {
 });
 
 describe('flowctl replay provenance label', () => {
+  it('--json names the schema version in the document and in every result', async () => {
+    expect(
+      await cli([
+        'replay',
+        'leave-validation',
+        '--json',
+        '--config',
+        configFile,
+      ]),
+    ).toBe(0);
+    const s: { schemaVersion: number; results: { schemaVersion: number }[] } =
+      JSON.parse(out.join(''));
+    expect(s.schemaVersion).toBe(1);
+    expect(s.results.map((r) => r.schemaVersion)).toEqual(
+      s.results.map(() => 1),
+    );
+  });
+
   it('--json carries the provenance label and notes of every result; a text run prints the label', async () => {
     expect(
       await cli([

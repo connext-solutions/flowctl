@@ -11,6 +11,7 @@ import type {
   TraceMode,
 } from './result.js';
 import { labelFlow } from './provenance/index.js';
+import { RESULT_SCHEMA_VERSION } from './result-schema.js';
 import { RunSession, outcomeOf, toOutcome, type Outcome } from './run/index.js';
 import { createDriver, type CheckedDriver } from './system1/index.js';
 import type { TrustStore } from './trust/index.js';
@@ -131,6 +132,7 @@ export function summarize(results: RunResult[]): ReplaySummary {
   const count = (pred: (f: FlowSummary) => boolean): number =>
     flows.filter(pred).length;
   return {
+    schemaVersion: RESULT_SCHEMA_VERSION,
     results,
     flows,
     flaky: count((f) => f.flaky),

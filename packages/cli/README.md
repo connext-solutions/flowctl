@@ -44,7 +44,8 @@ profile with each step shown on screen, slowed down to be read, and is refused f
 (ADR 0047); the path must be inside the flows directory or the current directory, and the exit code is unchanged.
 
 `--json` prints the `ReplaySummary` from core; its shape and the exit codes are a contract for CI and
-agents, so changing them is a breaking change.
+agents, so changing them is a breaking change. The document and each result carry `schemaVersion`; the JSON Schema
+is `docs/reference/replay-summary.schema.json` (ADR 0048, [run-result.md](../../docs/reference/run-result.md)).
 
 `flowctl cleanup <run id>` removes the records a replay on a shared env created and could not remove itself (a
 crash, a timeout): it reads only that run's ledger in the trust store (`<store>/ledgers/<run id>.jsonl`, hash chain

@@ -21,6 +21,7 @@ import type { ReplaySummary, RunResult } from '../src/result.js';
 
 function run(over: Partial<RunResult>): RunResult {
   return {
+    schemaVersion: 1,
     runId: 'r1',
     flow: 'leave-approve',
     env: 'local',
@@ -39,6 +40,7 @@ function run(over: Partial<RunResult>): RunResult {
 
 function summary(results: RunResult[]): ReplaySummary {
   return {
+    schemaVersion: 1,
     results,
     flows: [],
     passed: results.filter((r) => r.status === 'passed').length,

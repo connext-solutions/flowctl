@@ -31,6 +31,13 @@ export {
   type InitResult,
 } from './init.js';
 export type * from './result.js';
+export {
+  REPLAY_SUMMARY_SCHEMA_FILE,
+  RESULT_SCHEMA_VERSION,
+  RUN_RESULT_SCHEMA_FILE,
+  replaySummaryJsonSchema,
+  runResultJsonSchema,
+} from './result-schema.js';
 export { assertNever, type ProvenanceStateName } from './foundation/index.js';
 export {
   cleanupRun,

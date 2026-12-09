@@ -5,6 +5,7 @@ import { formatCleanup, MAX_SHOWN, terminalSafe } from '../src/summary.js';
 
 function result(over: Partial<RunResult>): RunResult {
   return {
+    schemaVersion: 1,
     runId: 'r1',
     flow: 'sample',
     env: 'local',
@@ -31,6 +32,7 @@ function summary(
   over: Partial<ReplaySummary> = {},
 ): ReplaySummary {
   return {
+    schemaVersion: 1,
     results,
     flows: [],
     passed: 0,

@@ -22,6 +22,7 @@ const pageAt = (path: string, extra: Partial<AppPage> = {}): AppPage => ({
 });
 
 const run = (extra: Partial<RunResult> = {}): RunResult => ({
+  schemaVersion: 1,
   runId: 'r_1',
   flow: 'observe',
   env: 'local',

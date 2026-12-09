@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import { assertNever } from '@flowctl/core';
+import { assertNever, RESULT_SCHEMA_VERSION } from '@flowctl/core';
 import type {
   CleanupResult,
   FlowFileError,
@@ -17,6 +17,7 @@ import type {
  */
 export function invalidFlowResult(e: FlowFileError, env: string): RunResult {
   return {
+    schemaVersion: RESULT_SCHEMA_VERSION,
     runId: '',
     flow: basename(e.file, '.yaml'),
     env,
