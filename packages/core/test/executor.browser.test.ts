@@ -51,11 +51,11 @@ describe('perform: locating', () => {
 
   it('turns a page that closes after the action into a step failure, not an internal error (#26)', async () => {
     const own = await browser.newPage();
-    await own.route('**/slow', () => {
+    await own.exposeFunction('closeOwnPage', () => {
       void own.close();
     });
     await own.setContent(
-      '<button data-testid="bye" onclick="location.href=\'http://flowctl.test/slow\'">Bye</button>',
+      '<button data-testid="bye" onmousedown="closeOwnPage(); const end = Date.now() + 20000; while (Date.now() < end);">Bye</button>',
     );
     const err: unknown = await perform(
       own,
