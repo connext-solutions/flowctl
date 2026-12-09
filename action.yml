@@ -1,0 +1,91 @@
+name: flowctl replay
+description: Replay saved flowctl flows with no model, using an owner-signed trust bundle, and optionally write a SARIF or JUnit report.
+author: connext-solutions
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  bundle-path:
+    description: Directory holding the signed trust bundle made by `flowctl trust export --for-ci`.
+    required: true
+  owner-fingerprint:
+    description: Fingerprint of the owner key that signed the bundle. Keep it in a variable a pull request cannot edit.
+    required: true
+  ci-pin:
+    description: The `<fingerprint>:signed` pin passed to every guarded command.
+    required: true
+  min-seq:
+    description: Oldest bundle sequence accepted. Raise it at each export.
+    default: '0'
+  version:
+    description: Version of @flowctl/cli to install. Pin it; do not use latest.
+    default: '0.4.3'
+  env:
+    description: Environment to replay against.
+    required: true
+  flows:
+    description: Space-separated flow names. Empty replays every flow.
+    default: ''
+  report:
+    description: Report format, sarif or junit. Empty writes no report.
+    default: ''
+  report-file:
+    description: Where the report is written. Required with report.
+    default: ''
+  config:
+    description: Path to flowctl.config.yaml.
+    default: flowctl.config.yaml
+
+outputs:
+  exit-code:
+    description: The exit code of flowctl replay (0 passed, 1 failed or flaky, 2 error, 3 trust refusal).
+    value: ${{ steps.replay.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      with:
+        node-version: '22'
+    - name: Install flowctl
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/flowctl" "@flowctl/cli@${VERSION}"
+        echo "$RUNNER_TEMP/flowctl/node_modules/.bin" >> "$GITHUB_PATH"
+    - name: Install the trust bundle
+      shell: bash
+      env:
+        BUNDLE: ${{ inputs.bundle-path }}
+        FINGERPRINT: ${{ inputs.owner-fingerprint }}
+        MIN_SEQ: ${{ inputs.min-seq }}
+      run: |
+        set -euo pipefail
+        flowctl trust verify-bundle "$BUNDLE" --owner-fingerprint "$FINGERPRINT" --expect-layout signed --min-seq "$MIN_SEQ" --install
+    - name: Install the browser
+      shell: bash
+      run: |
+        set -euo pipefail
+        "$RUNNER_TEMP/flowctl/node_modules/.bin/playwright" install --with-deps chromium
+    - name: Replay
+      id: replay
+      shell: bash
+      env:
+        PIN: ${{ inputs.ci-pin }}
+        TARGET_ENV: ${{ inputs.env }}
+        FLOWS: ${{ inputs.flows }}
+        REPORT: ${{ inputs.report }}
+        REPORT_FILE: ${{ inputs.report-file }}
+        CONFIG: ${{ inputs.config }}
+      run: |
+        set -uo pipefail
+        args=(replay --ci-pin "$PIN" --env "$TARGET_ENV" --config "$CONFIG")
+        if [ -n "$REPORT" ]; then args+=(--report "$REPORT" --report-file "$REPORT_FILE"); fi
+        read -r -a flows <<< "$FLOWS"
+        flowctl "${args[@]}" "${flows[@]}"
+        code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit "$code"
