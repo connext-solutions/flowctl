@@ -24,6 +24,12 @@ export {
 } from './flow/index.js';
 export { exitCodeFor, replayFlow, replayMany, summarize } from './replay.js';
 export { login, type LoginOptions } from './login.js';
+export {
+  DEFAULT_BASE_URL,
+  initProject,
+  type InitOptions,
+  type InitResult,
+} from './init.js';
 export type * from './result.js';
 export { assertNever, type ProvenanceStateName } from './foundation/index.js';
 export {

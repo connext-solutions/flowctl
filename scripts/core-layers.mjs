@@ -32,7 +32,7 @@ export const CORE_LAYERS = [
 ];
 
 /** Top-level core files that sit above every folder and may import anything. */
-export const CORE_ENTRIES = ['replay', 'save', 'login', 'index'];
+export const CORE_ENTRIES = ['replay', 'save', 'login', 'init', 'index'];
 
 export const stripExt = (name) => name.replace(/\.[cm]?[jt]sx?$/i, '');
 /** Index of a layer name, case-folded; -1 when it is not listed. */

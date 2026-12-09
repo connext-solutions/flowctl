@@ -1,5 +1,9 @@
 /** The CLI usage text, printed by `--help` and after a usage error. */
 export const USAGE = `Usage:
+  flowctl init [--base-url <url>] [--dir <path>]
+                                         scaffold flowctl.config.yaml, an example flow in .flows/ and the
+                                         .gitignore lines in the current (or --dir) project; never overwrites,
+                                         needs no trust store
   flowctl replay [name...] [--tag <tag>] [--env <env>] [--repeat <n>] [--heal [--accept-heals]] [--json] [--headed] [--trace safe|full] [--video] [--config <path>]
   flowctl login <profile> [--env <env>] [--config <path>]
   flowctl cleanup <run id> [--json] [--config <path>]
@@ -67,4 +71,4 @@ export const USAGE = `Usage:
                                          revoke a reviewer key; the entry is kept and its approvals fail from the
                                          next store read (interactive)
 
-Every command except --help and trust init needs a trust store: run flowctl trust init once per machine.`;
+Every command except --help, init and trust init needs a trust store: run flowctl trust init once per machine.`;

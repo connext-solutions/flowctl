@@ -42,6 +42,8 @@ export const OPTIONS = {
   code: { type: 'string' },
   appmap: { type: 'string' },
   spec: { type: 'string' },
+  'base-url': { type: 'string' },
+  dir: { type: 'string' },
 } as const;
 
 /** The parsed values of {@link OPTIONS}. */
@@ -96,6 +98,7 @@ export type Runnable = Exclude<CommandName, '--help' | McpCommand>;
 
 /** Accepted argument counts per command, checked before the guard so a typo is a usage error. */
 export const ARITY: Record<Runnable, (n: number) => boolean> = {
+  init: (n) => n === 0,
   replay: () => true,
   login: (n) => n === 1,
   cleanup: (n) => n === 1,

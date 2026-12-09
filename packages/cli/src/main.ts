@@ -25,6 +25,7 @@ import {
   usageError,
   type Values,
 } from './argv.js';
+import { initCmd } from './init-cmd.js';
 import { waitForLogin } from './login-wait.js';
 import { observeCmd } from './observe-cmd.js';
 import { replayCmd } from './replay-cmd.js';
@@ -101,7 +102,10 @@ const setting =
     return 0;
   };
 
-const HANDLERS: Record<Runnable, (c: Ctx) => Promise<number> | number> = {
+const HANDLERS: Record<
+  Exclude<Runnable, 'init'>,
+  (c: Ctx) => Promise<number> | number
+> = {
   replay: ({ cfg, args, values, trusted }) =>
     replayCmd(cfg, args, values, trusted?.store, write),
   login: async ({ cfg, args, values }) => {
@@ -202,7 +206,7 @@ const HANDLERS: Record<Runnable, (c: Ctx) => Promise<number> | number> = {
 };
 
 /**
- * Parses `argv`, checks the trust store for a guarded command (ADR 0025 section 3), runs the command and
+ * Parses `argv`, runs `init` before anything is read, checks the trust store for a guarded command (ADR 0025 section 3), runs the command and
  * returns its exit code. `--help` is the only command handled before parsing.
  *
  * @remarks The guard runs after the config is read (a read-only step) and before anything else, so a guarded
@@ -231,6 +235,7 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
   if (!isRunnable(name) || !ARITY[name](args.length))
     return usageError(name, positionals);
   try {
+    if (name === 'init') return initCmd(values, write);
     let cfg = loadConfig(values.config);
     const command: { guarded: boolean; storeOnly?: true } = COMMANDS[name];
     const opened = command.guarded ? openFor(name, deps) : undefined;

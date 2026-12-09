@@ -11,6 +11,7 @@ it('exposes exactly the documented runtime interface', () => {
   expect(Object.keys(core).sort()).toEqual([
     'COMMANDS',
     'ConfigError',
+    'DEFAULT_BASE_URL',
     'ENV_CLASSES',
     'Exploration',
     'FlowError',
@@ -58,6 +59,7 @@ it('exposes exactly the documented runtime interface', () => {
     'findFlows',
     'findFlowsWithErrors',
     'freeChecks',
+    'initProject',
     'initTrust',
     'isCommand',
     'loadConfig',
