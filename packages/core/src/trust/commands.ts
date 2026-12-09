@@ -10,7 +10,7 @@ import type { TrustStore } from './store.js';
  * and a test pins the unguarded set exactly.
  *
  * `init` is unguarded for a different reason: it needs no store because it reads and writes no trust data, only
- * the project's config, example flow and `.gitignore`, and never overwrites (ADR 0061).
+ * the project's config, example flow and `.gitignore`, and never overwrites (ADR 0046).
  *
  * A `storeOnly` command needs the store but not this project's entry: `trust add project` is how a checkout gets
  * one.

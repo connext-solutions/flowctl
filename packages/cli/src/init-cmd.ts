@@ -3,7 +3,7 @@ import { initProject } from '@flowctl/core';
 import type { Values } from './argv.js';
 
 /**
- * `flowctl init [--base-url <url>] [--dir <path>]`: scaffolds a project and says what to run next (ADR 0061).
+ * `flowctl init [--base-url <url>] [--dir <path>]`: scaffolds a project and says what to run next (ADR 0046).
  *
  * @remarks Needs no trust store and no existing config, so `main` runs it before the config is read and before the
  *   store is opened.

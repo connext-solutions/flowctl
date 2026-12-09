@@ -111,7 +111,7 @@ function withIgnores(dir: string): string | undefined {
  * @throws {ConfigError} when `dir` is missing, the base URL is not a plain http(s) URL without credentials, the
  *   config or the example flow already exists (the message says to remove it or edit it by hand), or `.flows` or
  *   `.gitignore` is a symlink.
- * @see docs/adr/0061-init-without-trust-store.md
+ * @see docs/adr/0046-init-without-trust-store.md
  */
 export function initProject(opts: InitOptions): InitResult {
   const { dir } = opts;

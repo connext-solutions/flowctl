@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0061"
+id: "0046"
 title: "flowctl init scaffolds a project without a trust store, never overwrites, and is the third unguarded command"
 status: accepted
 date: 2026-12-03
