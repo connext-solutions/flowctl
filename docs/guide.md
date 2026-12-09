@@ -174,7 +174,7 @@ a video cannot hide what is typed. Review a video before you share it.
 
 ## Status in detail
 
-Release: [v0.4.4](https://github.com/connext-solutions/flowctl/releases/tag/v0.4.4) (pre-release).
+Release: [v0.5.0](https://github.com/connext-solutions/flowctl/releases/tag/v0.5.0) (pre-release).
 
 | Area | State |
 |---|---|

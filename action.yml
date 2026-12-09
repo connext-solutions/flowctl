@@ -20,7 +20,7 @@ inputs:
     default: '0'
   version:
     description: Version of @flowctl/cli to install. Pin it; do not use latest.
-    default: '0.4.3'
+    default: '0.5.0'
   env:
     description: Environment to replay against.
     required: true

@@ -33,7 +33,7 @@ Releases are GitHub Releases with npm tarballs (ADR 0031), published to npm too 
 `packages/mcp` to the same value in a pull request; after it merges, tag that commit on `main` and push the tag:
 
 ```bash
-git tag v0.4.4 && git push origin v0.4.4
+git tag v0.5.0 && git push origin v0.5.0
 ```
 
 The `Release` workflow packs the three packages, installs them into an empty project, runs both bins and publishes
