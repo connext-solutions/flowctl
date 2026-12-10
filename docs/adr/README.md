@@ -89,4 +89,4 @@ superseded_by: "0007"  # only when status: superseded
 | [0047](0047-replay-report-formats.md) | `flowctl replay` can write SARIF or JUnit reports from the run results, beside an unchanged verdict | accepted |
 | [0048](0048-result-schema-version.md) | `run.json` and `replay --json` carry a `schemaVersion`, and their JSON Schema is generated from the zod schema core uses | accepted |
 | [0049](0049-ci-bundle-first-slice.md) | The first CI slice builds the signed layout only: `trust export --for-ci`, `trust verify-bundle --install` and `--ci-pin` | accepted |
-| [0050](0050-incomplete-outcome.md) | No `incomplete` status: a run without a trustworthy verdict is already `error` or `escalated`; a pass on a truncated map gets an opt-in flag | proposed |
+| [0050](0050-incomplete-outcome.md) | No `incomplete` status: a run without a trustworthy verdict is already `error` or `escalated`; a pass on a truncated map gets an opt-in flag | accepted |

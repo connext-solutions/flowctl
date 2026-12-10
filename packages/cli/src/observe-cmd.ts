@@ -87,16 +87,43 @@ function formatObservation(o: Observation, out: string | undefined): string {
   return `${lines.join('\n')}\n`;
 }
 
+/** What the exit code of an observe run depends on. */
+export interface ObserveOutcome {
+  error: boolean;
+  failed: boolean;
+  truncated: boolean;
+}
+
+/**
+ * The exit code of `flowctl observe`: `2` for an error, `1` for a failed free check, `0` for a pass. With
+ * `--require-complete`, a pass on a truncated map is `2`: no verdict on the pages that were not seen. A failed check
+ * stays `1`, since its finding is certain on the pages that were (ADR 0050).
+ *
+ * @internal exported for the CLI's tests.
+ */
+export function observeExit(
+  o: ObserveOutcome,
+  requireComplete: boolean,
+): number {
+  if (o.error) return 2;
+  if (o.failed) return 1;
+  return requireComplete && o.truncated ? 2 : 0;
+}
+
+/** The line a run that `--require-complete` refuses ends with. */
+const INCOMPLETE =
+  'Incomplete: the map is truncated and --require-complete is set; raise target.budgets.pages or narrow --start';
+
 /**
  * `flowctl observe`: crawls the env read-only (core `observe`), prints a short summary with the free checks (or
  * `--json`, core `observeSummary`), and copies the map to `--out` when given (core `writeAppMap`, contained in the
  * flows root, checked before the crawl).
  *
- * @returns the exit code: `2` when the run ended in an error (no checks then), `1` when a free check failed (a
- *   verdict, ADR 0004), else `0`.
+ * @returns the exit code from {@link observeExit}.
  * @throws {ConfigError} for an unknown env or an `--out` path outside the flows root.
  * @throws {FlowError} for an unknown profile or a start that is not a path.
  * @see docs/adr/0033-read-only-crawl.md (amendment: free checks)
+ * @see docs/adr/0050-incomplete-outcome.md
  */
 export async function observeCmd(
   cfg: LoadedConfig,
@@ -118,6 +145,15 @@ export async function observeCmd(
       ? `${JSON.stringify(observeSummary(o, out), null, 2)}\n`
       : formatObservation(o, out),
   );
-  if (o.run.status === 'error') return 2;
-  return o.checks?.result.status === 'failed' ? 1 : 0;
+  const code = observeExit(
+    {
+      error: o.run.status === 'error',
+      failed: o.checks?.result.status === 'failed',
+      truncated: o.map.truncated,
+    },
+    values['require-complete'],
+  );
+  if (code === 2 && o.run.status !== 'error' && !values.json)
+    write(`${INCOMPLETE}\n`);
+  return code;
 }

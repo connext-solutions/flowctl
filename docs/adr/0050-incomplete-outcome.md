@@ -2,11 +2,9 @@
 type: ADR
 id: "0050"
 title: "No `incomplete` status: a run without a trustworthy verdict is already `error` or `escalated`; the one real gap, a pass on a truncated map, gets an opt-in flag"
-status: proposed
+status: accepted
 date: 2026-12-09
 ---
-
-Status of this text: proposed. The owner has not accepted it, and no code exists for it.
 
 ## Context
 
@@ -106,7 +104,7 @@ Rejected without a table: an LLM judging "is this run certain enough". It is wha
   reader finds in one table what each stop means.
 - **Harder:** a team that wants axe-like three-way reporting for replay must build it from `--json`
   (`flaky`, `error.kind`, `heals`, `provenanceNotes`). A flaky flow still exits `1`.
-- **What would change if accepted** (no code in this ADR):
+- **What changes:**
   - `packages/cli/src/observe-cmd.ts` and `argv.ts`: `--require-complete`; `usage.ts` text.
   - `packages/cli/test/cli.browser.test.ts`: a truncated crawl exits `0` without the flag and `2` with it.
   - `packages/cli/README.md` exit-code table and `docs/guide.md` "Results and evidence": the new row and the table.
@@ -119,15 +117,13 @@ Rejected without a table: an LLM judging "is this run certain enough". It is wha
     with that concrete case;
   - `escalated` appears in CLI replay (today only exploration produces it, through MCP).
 
-## Advice
+## Owner decisions (2026-12-09)
 
-Open questions for the owner:
+The owner accepted the recommendation on every open question:
 
-1. Is a pass on a truncated crawl a problem for any real user today? If not, accept "do nothing" and drop the flag.
-2. Should `--require-complete` exit `2` (not a verdict) or `1` (a check on missing pages did not pass)? This ADR
-   says `2`.
-3. Should flaky get its own exit code, accepting a break for scripts that test `$? -eq 1`?
-4. Should a `teardownFailed` run without a leftover record change the exit code? It does not now.
-5. Is `sweep`'s end of an unanswered escalation after 10 minutes, which can return a real `passed` or `failed`
-   from the assertions as they stand, acceptable? It is deterministic, but the run ended without the agent's say.
-6. ADR number: this file is 0050 as requested, but `main` ends at 0045. Renumber to 0046 if the gap is not intended.
+1. A pass on a truncated crawl is a gap worth closing: `--require-complete` is added.
+2. It exits `2`. A failed check on a truncated map still exits `1`, because its finding is certain on the pages that
+   were seen; only a pass is withheld.
+3. A flaky flow keeps exit `1`.
+4. `teardownFailed` does not change the exit code.
+5. The MCP idle sweep may end an unanswered escalation with the assertions' verdict; it stays deterministic.
