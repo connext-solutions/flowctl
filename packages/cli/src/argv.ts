@@ -33,6 +33,7 @@ export const OPTIONS = {
   profile: { type: 'string' },
   start: { type: 'string' },
   out: { type: 'string' },
+  'require-complete': { type: 'boolean', default: false },
   report: { type: 'string' },
   'report-file': { type: 'string' },
   person: { type: 'string' },

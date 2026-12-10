@@ -8,7 +8,7 @@ flowctl init [--base-url <url>] [--dir <path>]
 flowctl replay [name...] [--tag <tag>] [--env <env>] [--repeat <n>] [--heal [--accept-heals]] [--json] [--headed] [--trace safe|full] [--video] [--report sarif|junit --report-file <path>] [--config <path>]
 flowctl login <profile> [--env <env>] [--config <path>]
 flowctl cleanup <run id> [--json] [--config <path>]
-flowctl observe [--env <env>] [--profile <profile>] [--start <path>] [--json] [--out <file.json>] [--config <path>]
+flowctl observe [--env <env>] [--profile <profile>] [--start <path>] [--json] [--out <file.json>] [--require-complete] [--config <path>]
 flowctl reconcile <run id> [--code <dir>] [--appmap <file>] [--spec <dir>] [--json] [--config <path>]
 flowctl reconcile --gaps [--code <dir>] [--appmap <file>] [--spec <dir>] [--out <dir>] [--json] [--config <path>]
 flowctl trust init [--replace] [--anchor-dir <abs dir>] [--config <path>]
@@ -33,7 +33,7 @@ exits `3` with `trust_missing` before touching any file. The list lives in `COMM
 |---|---|
 | `0` | every run passed, or usage was requested with `--help` / `-h` as the first argument |
 | `1` | a run failed or a flow is flaky; for `observe`, a free check failed; never for `reconcile` |
-| `2` | an infrastructure error (config, app unreachable, expired profile, System 1 unreachable, hooks without consent, a `ledger_*` error), a run that left records it created on a shared env (`cleanup_incomplete`), or a usage error |
+| `2` | for `observe --require-complete`, a pass on a truncated map; an infrastructure error (config, app unreachable, expired profile, System 1 unreachable, hooks without consent, a `ledger_*` error), a run that left records it created on a shared env (`cleanup_incomplete`), or a usage error |
 | `3` | a trust refusal: no store or project not registered (`trust_missing`), no terminal, tampered store, wrong passphrase, refused env name or class |
 
 `--trace full` adds DOM snapshots to the traces (not safe to share, ADR 0030). `--video` records a demo video per

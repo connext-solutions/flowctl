@@ -145,7 +145,8 @@ and `no-unreachable-page` (a page that gave no answer although the guards did no
 the scope refused is not one). Each finding names the page and what was seen there, and points at the `appmap.json` entry it stands on. The
 command prints the verdict and up to 20 findings (`--json`: `checks` with the status, failed ids, count and file).
 Exit `0` when the crawl finished and every check passed, `1` when a check failed, `2` on an error (no checks are run
-then). A pass on a truncated map covers only the pages it holds (ADR 0033, amendment).
+then). A pass on a truncated map covers only the pages it holds (ADR 0033, amendment); with `--require-complete` it
+exits `2` instead, while a failed check on a truncated map still exits `1` (ADR 0050).
 
 ![Terminal output of flowctl observe --start /map on the fixture app with a page that answers 500: five pages listed, then the failed checks no-console-error, no-5xx and no-broken-link with the page each was found on](media/observe-checks.png)
 
@@ -154,6 +155,19 @@ then). A pass on a truncated map covers only the pages it holds (ADR 0033, amend
 Exit codes: `0` all passed · `1` failed or flaky · `2` error (setup, session, config, hooks without consent,
 a guard that stopped the run, the wall-clock budget) · `3` a trust refusal. Every `error` has a `kind` and a `hint`
 that says what to do; the kinds are listed in [CONTEXT.md](CONTEXT.md#error-kinds).
+
+flowctl has no `incomplete` status (ADR 0050). A run that cannot give a trustworthy verdict ends in one of these:
+
+| Situation | Reported as | Exit |
+|---|---|---|
+| System 1 says done but a check is false | rejected; after 3 rejections the exploration escalates (`done_rejected`) | none until it ends |
+| Step budget used up, loop, `BLOCKED`, low confidence | the exploration escalates with the reason | none until it ends |
+| An escalation nobody answers for 10 minutes | the MCP server ends the run and checks the assertions once | `0`, `1` or `2` |
+| Wall-clock budget, a guard that stopped the run | `error` with its kind | `2` |
+| `--repeat` runs that disagree | `flaky` in the summary | `1` |
+| A crawl cut by a budget | `truncated: true`; checks keep their result | `0`, or `2` with `--require-complete` |
+| Teardown failed | `teardownFailed: true`, verdict unchanged | the verdict's |
+| Records a shared-env run could not delete | `cleanup.leftover` | `2` |
 
 Evidence per run is in `<flowsDir>/.runs/<runId>/`: `trace-<profile>.zip` (open with
 `npx playwright show-trace <file>`), `final.png`, `network.json`, `console.json`, `run.json` (described in [run-result.md](reference/run-result.md)), and for runs that

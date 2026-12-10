@@ -10,9 +10,10 @@ export const USAGE = `Usage:
   flowctl cleanup <run id> [--json] [--config <path>]
                                          remove the records a replay on a shared env created and left (from its
                                          ledger in the trust store); exits 2 while records are left; re-runnable
-  flowctl observe [--env <env>] [--profile <profile>] [--start <path>] [--json] [--out <file.json>] [--config <path>]
+  flowctl observe [--env <env>] [--profile <profile>] [--start <path>] [--json] [--out <file.json>] [--require-complete] [--config <path>]
                                          crawl the app read-only and write its map (appmap.json) into the run
-                                         directory, and to --out inside the flows directory (early)
+                                         directory, and to --out inside the flows directory (early);
+                                         --require-complete exits 2 when the map is truncated
   flowctl reconcile <run id> [--code <dir>] [--appmap <file>] [--spec <dir>] [--json] [--config <path>]
                                          class a failed run (product bug, spec drift, stale test, environment or
                                          unknown) with its evidence; writes classification.json into the run
