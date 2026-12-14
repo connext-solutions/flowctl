@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flowctl: web-flow tests where the AI never decides pass or fail</title>
+<meta name="description" content="A model explores your web app, checks you write in advance decide the verdict, and saved flows replay with no model.">
+<style>
+  :root { color-scheme: light dark; --fg:#1a1a1a; --bg:#fff; --muted:#5b6470; --line:#e2e5e9; --accent:#0b5fff; --code:#f4f5f7; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e8eaed; --bg:#121417; --muted:#9aa3ad; --line:#2a2f36; --accent:#6ea0ff; --code:#1c2026; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 20px 72px; }
+  h1 { font-size:2.4rem; line-height:1.2; margin:0 0 .4em; }
+  h2 { font-size:1.4rem; margin:2.2em 0 .5em; }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 1.2em; }
+  a { color:var(--accent); }
+  img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+  figcaption { color:var(--muted); font-size:.9rem; margin-top:.4em; }
+  pre { background:var(--code); padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.9rem; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  table { border-collapse:collapse; width:100%; font-size:.95rem; }
+  th,td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; }
+  .links a { margin-right:1.2em; }
+  footer { margin-top:3em; color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>flowctl</h1>
+  <p class="lead">Test your web app with an AI agent, without letting the AI decide whether the test passed.</p>
+  <p class="links">
+    <a href="https://github.com/connext-solutions/flowctl">GitHub</a>
+    <a href="https://github.com/connext-solutions/flowctl/blob/main/docs/guide.md">Guide</a>
+    <a href="https://mcprush.com/connext-solutions/flowctl-mcp">mcprush</a>
+  </p>
+
+  <figure>
+    <img src="media/replay-demo.gif" alt="A saved test replays with no AI on an app with a planted bug; the screen says the request was approved, but flowctl fails the test because the request sent type OT instead of LEAVE.">
+    <figcaption>A saved test replaying with no AI, first on an app with a planted bug, then on the fixed app. <a href="media/replay-demo.mp4">MP4</a></figcaption>
+  </figure>
+
+  <h2>Two jobs, split</h2>
+  <p><strong>A fast AI model finds the way through your app</strong>: which buttons to click, what to type.</p>
+  <p><strong>Checks you write in advance decide pass or fail</strong>: "this request returns 201", "this text is on the page", "the URL ends with <code>/approvals</code>". The AI never gets a vote.</p>
+  <p>Once a test passes, flowctl saves it as a small YAML file. From then on it replays with no AI: fast, free and the same every time, on your machine or in CI.</p>
+
+  <h2>What a failure looks like</h2>
+  <p>Every step worked and the page said the request was approved. The app sent the wrong data: <code>"type":"OT"</code> instead of <code>"LEAVE"</code>. A check on the network request caught it.</p>
+  <img src="media/replay-failed.png" alt="Terminal output: the requestBody check failed and shows the body that was actually sent, with type OT; 0 passed, 1 failed">
+
+  <h2>Install in a coding agent</h2>
+  <p>Needs Node 22.12 or newer. For Claude Code:</p>
+  <pre><code>claude mcp add --scope user flowctl-mcp -- npx -y @flowctl/mcp --config &lt;flowctl.config.yaml&gt;</code></pre>
+  <p>The <a href="https://github.com/connext-solutions/flowctl#quick-start">README</a> covers the CLI and the config file.</p>
+
+  <p>flowctl is an early preview (v0.4): it works and is tested, but commands may still change. Run it only on apps and environments you are allowed to change.</p>
+
+  <footer>Apache-2.0. <a href="https://github.com/connext-solutions/flowctl">connext-solutions/flowctl</a></footer>
+</main>
+</body>
+</html>
