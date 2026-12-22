@@ -106,6 +106,7 @@ it('exposes exactly the documented runtime interface', () => {
     'requireStore',
     'requireTrust',
     'resolveEnv',
+    'resolveTapflow',
     'reviewerKeyId',
     'reviewerKeyStatus',
     'revokeConfirmEntry',

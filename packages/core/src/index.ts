@@ -10,7 +10,13 @@ export {
   type ResolvedEnv,
   type TrustView,
 } from './config.js';
-export { type EffectiveConfig, effectiveConfig } from './config/index.js';
+export {
+  type EffectiveConfig,
+  effectiveConfig,
+  resolveTapflow,
+  type ResolvedTapflow,
+  type Tapflow,
+} from './config/index.js';
 export {
   FlowError,
   findFlows,
