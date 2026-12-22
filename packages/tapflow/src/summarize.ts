@@ -59,7 +59,8 @@ export function readJunit(xml: string | undefined): JunitState {
 export type SummarizeOptions = {
   /**
    * The flows the run was asked to execute. Each entry is a name, or a list of acceptable names for one flow
-   * (file base name, the flow's own `name`). Every entry must match a testcase name exactly.
+   * (file base name, the flow's own `name`, the flow file path). Every entry must match the `name` or the
+   * `classname` of a testcase exactly.
    */
   readonly expectedFlows?: readonly ExpectedFlow[];
   /**
@@ -95,7 +96,7 @@ export function flowNameOf(path: string): string {
  * `junitPath` before it spawns, so a stale report cannot be mistaken for this run's.
  * 5. With `expectedFlows`, an otherwise passing run is `error` unless every expected entry is matched by its
  * own testcase with status `passed` (a skipped or failed testcase never counts; one testcase satisfies one
- * entry; an alias list needs one of its names). The hint lists the missing ones. Without `expectedFlows`,
+ * entry; an alias list needs one of its names; a name matches a testcase's `name` or its `classname`). The hint lists the missing ones. Without `expectedFlows`,
  * exit 0 and any one passed testcase is a pass: a flow that never ran cannot be noticed, so the CLI should
  * pass the flows it asked for. Retries are fine (the report may hold more testcases than flows).
  *
@@ -140,6 +141,9 @@ export function summarize(
         flows: summary.junit.flows.map((flow) => ({
           ...flow,
           name: scrubName(flow.name),
+          ...(flow.classname === undefined
+            ? {}
+            : { classname: scrubName(flow.classname) }),
           ...(flow.message === undefined
             ? {}
             : { message: scrub(flow.message) }),
@@ -181,7 +185,7 @@ function decide(
     } else {
       const missing = missingFlows(
         expected,
-        flows.filter((f) => f.status === 'passed').map((f) => f.name),
+        flows.filter((f) => f.status === 'passed'),
       );
       if (missing.length > 0) {
         verdict = 'error';

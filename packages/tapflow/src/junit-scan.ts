@@ -88,6 +88,28 @@ export function decode(text: string): string {
   return out + text.slice(from);
 }
 
+/** Longest `classname` that is read: a flow file path as given on the command line. */
+export const MAX_CLASSNAME = 4096;
+
+/**
+ * A `classname` is compared as written, like a name: surrounding white space, control, bidi or invisible
+ * characters (U+200C and U+200D aside) or more than {@link MAX_CLASSNAME} characters make the report
+ * `malformed`. An empty one is the same as none.
+ */
+export function exactClassname(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === '') return undefined;
+  if (
+    raw.length > MAX_CLASSNAME ||
+    cleanText(raw, { keepJoiners: true }) !== raw ||
+    raw.trim() !== raw
+  )
+    bad(
+      'malformed',
+      'A testcase classname is too long, or has surrounding white space, control or invisible characters.',
+    );
+  return raw;
+}
+
 export function clean(text: string): string {
   const plain = cleanText(text).trim();
   return plain.length > MAX_TEXT ? `${plain.slice(0, MAX_TEXT)}...` : plain;
