@@ -1,0 +1,92 @@
+import { TapflowRunError } from './errors.js';
+import { hasControl } from './relay.js';
+import type { SpawnFn } from './run.js';
+
+const MAX_FLOWS = 200;
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
+
+/** How a `tapflow flow run` ended. */
+export type RunOutcome = 'passed' | 'failed' | 'error' | 'cancelled';
+
+/** Input of {@link runFlows}. */
+export type RunOptions = {
+  readonly relayUrl: string;
+  readonly token: string;
+  readonly device: string;
+  readonly buildId: string;
+  readonly flows: readonly string[];
+  readonly junitPath: string;
+  readonly artifactsDir?: string;
+  readonly record?: boolean;
+  readonly tapflowBin?: string;
+  readonly timeoutMs: number;
+  readonly env: Record<string, string | undefined>;
+  readonly cwd?: string;
+  readonly signal?: AbortSignal;
+  readonly killGraceMs?: number;
+  readonly spawnImpl?: SpawnFn;
+};
+
+/**
+ * Maps a `tapflow flow run` exit code to an outcome.
+ *
+ * @remarks 0 passed, 1 a product failure, 2 an environment or usage error, 130 and 143 a cancellation.
+ * Anything else, and a missing code (killed by a signal), is an error: a pass is never guessed.
+ */
+export function outcomeOfExit(code: number | null): RunOutcome {
+  if (code === 0) return 'passed';
+  if (code === 1) return 'failed';
+  if (code === 130 || code === 143) return 'cancelled';
+  return 'error';
+}
+
+/** Builds the argument vector of `tapflow flow run`; the token is never part of it. */
+export function buildArgs(options: RunOptions, relayWs: string): string[] {
+  const args = [
+    'flow',
+    'run',
+    ...options.flows,
+    '--relay',
+    relayWs,
+    '--device',
+    options.device,
+    '--build',
+    options.buildId,
+    '--junit',
+    options.junitPath,
+  ];
+  if (options.artifactsDir !== undefined)
+    args.push('--artifacts', options.artifactsDir);
+  if (options.record === false) args.push('--no-record');
+  return args;
+}
+
+export function assertOptions(options: RunOptions): void {
+  const fail = (message: string): never => {
+    throw new TapflowRunError('invalid_input', message);
+  };
+  if (options.token === '') fail('The Tapflow token is empty.');
+  if (options.flows.length === 0 || options.flows.length > MAX_FLOWS)
+    fail(`Give between 1 and ${MAX_FLOWS} flow files.`);
+  const paths = [
+    ...options.flows,
+    options.junitPath,
+    ...(options.artifactsDir === undefined ? [] : [options.artifactsDir]),
+  ];
+  if (paths.some((p) => p === '' || p.startsWith('-') || hasControl(p)))
+    fail(
+      'Flow, report and artifact paths must be non-empty, must not start with "-" and must not hold control characters.',
+    );
+  if (
+    options.device === '' ||
+    options.device.startsWith('-') ||
+    hasControl(options.device)
+  )
+    fail(
+      'The device name must be non-empty, must not start with "-" and must not hold control characters.',
+    );
+  if (!ID_PATTERN.test(options.buildId))
+    fail('The build id has an unexpected format.');
+  if (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)
+    fail('timeoutMs must be a positive number.');
+}

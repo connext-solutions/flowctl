@@ -5,6 +5,7 @@
     "paths": {
       "@flowctl/core": ["./packages/core/src/index.ts"],
       "@flowctl/core-testing": ["./packages/core/test/support.ts"],
+      "@flowctl/tapflow": ["./packages/tapflow/src/index.ts"],
       "@flowctl/fixture-app": ["./packages/fixture-app/src/index.ts"]
     }
   },
