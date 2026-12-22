@@ -59,7 +59,7 @@ describe('planTapflow refusals (ADR 0051)', () => {
     );
     expect(
       plan(s, { env: 'prod', relay: 'https://relay.example.com' }).message,
-    ).toContain('is production');
+    ).toContain('is classed production');
   });
 
   it('refuses a production origin host, and the host of a production env, at any port and case', () => {
@@ -231,5 +231,60 @@ describe('relay and env origins (ADR 0051)', () => {
     expect(() =>
       addTrustedEnv(g, key(), 'lan', { origin: LAN, class: 'local' }),
     ).toThrow('is a Tapflow relay');
+  });
+});
+
+describe('canonical origin comparison (ADR 0051)', () => {
+  it.each([
+    ['http://relay.lan.:4000', 'ws://relay.lan:4000'],
+    ['http://[::ffff:a00:5]:4000', 'ws://10.0.0.5:4000'],
+    ['http://[::ffff:a00:5]:4000', 'ws://[::ffff:10.0.0.5]:4000'],
+    ['http://10.0.0.5:4000', 'ws://[::ffff:a00:5]:4000'],
+  ])(
+    'refuses a relay equal to an env origin written as %s (env first)',
+    (envOrigin, relay) => {
+      const { s } = setup();
+      addTrustedEnv(s, key(), 'lan', { origin: envOrigin, class: 'local' });
+      expect(plan(TrustStore.open(s.dir), { relay }).message).toContain(
+        'is the origin of the env "lan"',
+      );
+    },
+  );
+
+  it.each([
+    ['wss://relay.example.com', 'https://relay.example.com.'],
+    ['ws://10.0.0.5:4000', 'http://[::ffff:a00:5]:4000'],
+    ['ws://10.0.0.5:4000', 'http://[::ffff:10.0.0.5]:4000'],
+    ['wss://relay.lan:4000', 'https://relay.lan.:4000'],
+  ])(
+    'refuses an env whose origin is the relay %s written as %s (relay first)',
+    (relay, envOrigin) => {
+      const { s } = setup();
+      const g = grant(s, 'local', relay);
+      expect(() =>
+        addTrustedEnv(g, key(), 'lan', { origin: envOrigin, class: 'local' }),
+      ).toThrow('is a Tapflow relay');
+    },
+  );
+});
+
+describe('test and ci stores', () => {
+  it('allows only a loopback relay in a test store', () => {
+    const { s } = setup();
+    editStore(s.dir, (d) => ({ ...d, markers: ['test'] }));
+    const t = TrustStore.open(s.dir);
+    expect(plan(t, { relay: 'https://relay.example.com' }).message).toContain(
+      'A test store allows only a relay on this machine',
+    );
+    expect(plan(t, { relay: LAN }).message).toContain(
+      'A test store allows only a relay on this machine',
+    );
+    expect(() =>
+      planTapflow(t, {
+        env: 'local',
+        relay: 'ws://127.0.0.1:4000',
+        tokenEnv: 'T',
+      }),
+    ).not.toThrow();
   });
 });

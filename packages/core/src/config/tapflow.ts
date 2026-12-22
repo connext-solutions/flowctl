@@ -1,5 +1,5 @@
-import { lstatSync, realpathSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { lstatSync, realpathSync, type Stats } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import type { LoadedConfig, TrustView } from '../config.js';
 import { ConfigError, parseRelay, RunError } from '../foundation/index.js';
 import {
@@ -14,17 +14,28 @@ import type { Tapflow } from './tapflow-schema.js';
 /** Tapflow runs only on envs the store classes `local` or `shared`, never on production (ADR 0051). */
 const TAPFLOW_CLASSES: ReadonlySet<EnvClass> = new Set(['local', 'shared']);
 
-/** The `tapflow` objects `narrowTapflow` made: `resolveTapflow` accepts no other, so a swapped block is refused. */
-const NARROWED = new WeakSet<object>();
+/**
+ * What `narrowTapflow` decided for each block it made: the reason Tapflow is off, if it is, and the config's directory.
+ * `resolveTapflow` accepts only a block found here and reads the refusal and the directory from here, never from the
+ * config, so a swapped block or a cleared `trustView.tapflowRefused` changes nothing.
+ */
+const SNAPSHOT = new WeakMap<object, { refused?: string; root: string }>();
 
 const GRANT = 'flowctl trust add tapflow <env> <relay> <TOKEN_ENV>';
 
-function seal(tf: Tapflow): Tapflow {
-  Object.freeze(tf.allowedEnvs);
-  if (tf.build !== undefined) Object.freeze(tf.build);
-  if (tf.flows !== undefined) Object.freeze(tf.flows);
-  NARROWED.add(tf);
-  return Object.freeze(tf);
+function seal(tf: Tapflow, root: string, refused?: string): Tapflow {
+  const copy: Tapflow = {
+    ...tf,
+    allowedEnvs: Object.freeze([...tf.allowedEnvs]) as string[],
+    ...(tf.build === undefined
+      ? {}
+      : { build: Object.freeze({ ...tf.build }) }),
+    ...(tf.flows === undefined
+      ? {}
+      : { flows: Object.freeze([...tf.flows]) as string[] }),
+  };
+  SNAPSHOT.set(copy, { ...(refused === undefined ? {} : { refused }), root });
+  return Object.freeze(copy);
 }
 
 /**
@@ -33,7 +44,8 @@ function seal(tf: Tapflow): Tapflow {
  * together, or with a relay on a production host or a trusted env's origin, or a token variable that System 1 or a
  * profile also uses, Tapflow is off everywhere and `view.tapflowRefused` says why. Otherwise `allowedEnvs` keeps the
  * envs that have a matching grant, are in the config and are classed `local` or `shared`; each dropped env is a
- * warning. The returned object is frozen.
+ * warning. The returned object is a frozen copy: the caller's block is not touched, and the reason and `root` are
+ * recorded apart from the config.
  *
  * @throws {TrustError} `trust_tampered` when an entry it reads is not owner-signed.
  */
@@ -43,12 +55,13 @@ export function narrowTapflow(
   store: TrustStore,
   view: TrustView,
   warnings: string[],
+  root: string,
 ): Tapflow {
   const stored = trustedTapflow(store);
   const relay = parseRelay(tf.relayUrl);
   const refuse = (why: string): Tapflow => {
     view.tapflowRefused = why;
-    return seal({ ...tf, allowedEnvs: [] });
+    return seal({ ...tf, allowedEnvs: [] }, root, why);
   };
   if (stored === undefined)
     return refuse(
@@ -85,12 +98,14 @@ export function narrowTapflow(
     warnings.push(
       `tapflow.allowedEnvs lists ${dropped.join(', ')}, which is not a trusted local or shared env with a Tapflow grant for this relay and token variable; Tapflow stays off there.`,
     );
-  if (allowedEnvs.length === 0)
-    view.tapflowRefused =
-      tf.allowedEnvs.length === 0
+  const none =
+    allowedEnvs.length > 0
+      ? undefined
+      : tf.allowedEnvs.length === 0
         ? 'tapflow.allowedEnvs is empty, so Tapflow is off. List the envs it may run in.'
         : `No env of tapflow.allowedEnvs (${tf.allowedEnvs.join(', ')}) may run Tapflow with this relay and token variable. Allow a local or shared env with: ${GRANT}`;
-  return seal({ ...tf, allowedEnvs });
+  if (none !== undefined) view.tapflowRefused = none;
+  return seal({ ...tf, allowedEnvs }, root, none);
 }
 
 /** The Tapflow settings for a run: checked against the trust store, and the only form a consumer may use. */
@@ -107,14 +122,15 @@ export interface ResolvedTapflow {
   tokenEnv: string;
   device: string;
   /**
-   * `path` is the real path of a regular file inside the config's directory at the time of the check: no symlink
-   * leads out, and the file is not itself a link. The file can change after the check, so the consumer must open it
-   * with `O_NOFOLLOW`, then `fstat` the descriptor to confirm a regular file before it reads.
+   * `path` is the real path of the file if it exists, otherwise a lexically contained path under the real config
+   * directory. The file can appear or change after the check, so the consumer must open it with `O_NOFOLLOW`, `fstat`
+   * the descriptor (a regular file, within a size cap, `nlink` of 1) and `realpath` the descriptor again to confirm it
+   * is still inside `root` before it reads.
    */
   build?: { path: string; platform: 'ios' | 'android' };
   /**
-   * Globs relative to `root`, as written. The consumer must `realpath` every expanded match and refuse one outside
-   * `root`.
+   * Globs relative to `root`, as written: each ends in `.yaml` or `.yml` and has no dot-leading segment. The consumer
+   * must apply the same checks to every expanded match, `realpath` it and refuse one outside `root`.
    */
   flows: string[];
   root: string;
@@ -124,8 +140,10 @@ const under = (root: string, p: string): boolean =>
   p === root || p.startsWith(root.endsWith(sep) ? root : root + sep);
 
 /**
- * `path` under `root` as a real path, walking each component with `lstat`: a link is followed only when it stays inside
- * `root`, a dangling link is refused, the last component must not be a link and, once it exists, must be a regular file.
+ * `path` under `root`: the real path when the file exists, otherwise a lexically contained path under the real root.
+ * Each component is walked with `lstat`: a link is followed only while its real path stays inside `root` and holds no
+ * dot-leading segment; a dangling link, a link or a directory as the last component, and a file used as a directory are
+ * refused. A hard link is not detected.
  *
  * @throws {ConfigError} for each refusal.
  */
@@ -138,7 +156,12 @@ function containedFile(root: string, path: string, key: string): string {
   for (const [i, seg] of parts.entries()) {
     const next = join(cur, seg);
     const last = i === parts.length - 1;
-    const info = lstatSync(next, { throwIfNoEntry: false });
+    let info: Stats | undefined;
+    try {
+      info = lstatSync(next, { throwIfNoEntry: false });
+    } catch {
+      throw refused('goes through a file');
+    }
     if (info === undefined) return join(cur, ...parts.slice(i));
     if (info.isSymbolicLink()) {
       if (last) throw refused('is a symbolic link');
@@ -148,8 +171,15 @@ function containedFile(root: string, path: string, key: string): string {
         throw refused('goes through a dangling link');
       }
       if (!under(realRoot, cur)) throw refused('resolves outside the config');
+      if (
+        relative(realRoot, cur)
+          .split(sep)
+          .some((p) => p.startsWith('.'))
+      )
+        throw refused('goes through a hidden path');
     } else {
       if (last && !info.isFile()) throw refused('is not a regular file');
+      if (!last && !info.isDirectory()) throw refused('goes through a file');
       cur = next;
     }
   }
@@ -174,14 +204,14 @@ export function resolveTapflow(
   const tf = cfg.tapflow;
   if (tf === undefined)
     throw new ConfigError('flowctl.config.yaml has no tapflow block');
-  const view = cfg.trustView;
-  if (view === undefined || !NARROWED.has(tf))
+  const snap = SNAPSHOT.get(tf);
+  if (snap === undefined)
     throw new RunError(
       'env_not_trusted',
       'Tapflow needs the effective configuration; this tapflow block was not checked against the trust store.',
     );
-  if (view.tapflowRefused !== undefined)
-    throw new RunError('env_not_trusted', view.tapflowRefused);
+  if (snap.refused !== undefined)
+    throw new RunError('env_not_trusted', snap.refused);
   const relay = parseRelay(tf.relayUrl);
   if (relay === undefined || !tf.allowedEnvs.includes(env))
     throw new RunError(
@@ -198,11 +228,11 @@ export function resolveTapflow(
       ? {}
       : {
           build: {
-            path: containedFile(cfg.root, tf.build.path, 'tapflow.build.path'),
+            path: containedFile(snap.root, tf.build.path, 'tapflow.build.path'),
             platform: tf.build.platform,
           },
         }),
     flows: [...(tf.flows ?? [])],
-    root: cfg.root,
+    root: snap.root,
   };
 }

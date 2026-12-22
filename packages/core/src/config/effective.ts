@@ -126,7 +126,7 @@ export function effectiveConfig(
     const tapflow =
       cfg.tapflow === undefined
         ? undefined
-        : narrowTapflow(cfg.tapflow, classes, store, view, warnings);
+        : narrowTapflow(cfg.tapflow, classes, store, view, warnings, cfg.root);
     const narrowed = narrowTarget(
       cfg.target,
       ceilings,

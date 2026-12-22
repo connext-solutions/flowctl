@@ -1,4 +1,5 @@
 import {
+  canonicalOrigin,
   isPrivateHost,
   isTokenEnvName,
   type ParsedRelay,
@@ -109,7 +110,7 @@ export function checkTapflowRelay(
   )
     return `${relay.origin} is on a production host (a production origin, or a production env's origin); Tapflow never reaches it.`;
   for (const name of Object.keys(store.data.envs))
-    if (trustedEnv(store, name)?.origin === relay.origin)
+    if (canonicalOrigin(trustedEnv(store, name)?.origin ?? '') === relay.origin)
       return `${relay.origin} is the origin of the env "${name}"; a relay is a separate service.`;
   return undefined;
 }
@@ -148,11 +149,11 @@ export function planTapflow(
       `The env "${add.env}" is not in the trust store; classify it first with: flowctl trust add env ${add.env}`,
     );
   if (
-    env.class === 'production' ||
+    (env.class !== 'local' && env.class !== 'shared') ||
     productionOriginFor(store, env.origin) !== undefined
   )
     throw invalid(
-      `The env "${add.env}" is production; Tapflow never runs there.`,
+      `The env "${add.env}" is classed ${env.class}; Tapflow runs only in a local or shared env.`,
     );
   const bad = checkTapflowRelay(store, relay);
   if (bad !== undefined) throw invalid(bad);
@@ -186,8 +187,8 @@ export function planTapflow(
  * Adds one grant to the store's `tapflow` section (`flowctl trust add tapflow`), signed with the owner key. Existing
  * grants are kept.
  *
- * @param expected the section the owner was shown; when the plan made now differs (the store changed while the owner
- *   confirmed), nothing is written.
+ * @param expected the section the owner was shown (`planTapflow`'s `after`); when the plan made now differs (the store
+ *   changed while the owner confirmed), nothing is written.
  * @throws {TrustError} every refusal of {@link planTapflow}; `trust_entry_invalid` when `expected` is stale;
  *   `store_busy`; `trust_tampered` when the key is not the pinned owner key.
  */
@@ -195,7 +196,7 @@ export function addTapflow(
   store: TrustStore,
   key: OwnerKey,
   add: TapflowAddition,
-  expected?: TrustedTapflow,
+  expected: TrustedTapflow,
 ): void {
   const fresh = TrustStore.open(store.dir);
   assertCanWrite(fresh, key);

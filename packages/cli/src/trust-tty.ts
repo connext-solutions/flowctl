@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { closeSync, openSync, readSync, writeSync } from 'node:fs';
-import { TrustError } from '@flowctl/core';
+import { displayText, TrustError } from '@flowctl/core';
 
 /**
  * The controlling terminal of the owner, opened directly as `/dev/tty`, never stdin or stdout, so a pipe or
@@ -36,7 +36,7 @@ export function openTty(): Tty {
     );
   }
   const write = (text: string): void => {
-    writeSync(fd, text);
+    writeSync(fd, displayText(text));
   };
   return {
     write,
@@ -70,7 +70,8 @@ export const NEW_PASSPHRASE_NOTE =
  */
 export function confirmNonce(tty: Tty, what: string): void {
   const nonce = randomBytes(3).toString('hex');
-  const typed = tty.ask(`To ${what}, type ${nonce}: `);
+  const shown = displayText(what).replaceAll('\n', '\\n');
+  const typed = tty.ask(`To ${shown}, type ${nonce}: `);
   if (typed.trim() !== nonce)
     throw new TrustError(
       'confirmation_mismatch',

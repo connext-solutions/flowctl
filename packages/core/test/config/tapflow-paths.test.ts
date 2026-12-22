@@ -14,6 +14,8 @@ import {
   resolveTapflow,
   type LoadedConfig,
 } from '../../src/index.js';
+import { effectiveConfig } from '../../src/index.js';
+import { requireTrust } from '../../src/trust/index.js';
 import { effective, grant, refusal, setup, TF } from './tapflow-fixture.js';
 
 function granted(
@@ -58,6 +60,19 @@ describe('tapflow build path containment (ADR 0051)', () => {
     ).toBe(join(realpathSync(root), 'real/ok.apk'));
   });
 
+  it('refuses a file used as a directory, and a link that smuggles a hidden directory', () => {
+    const { s: s0, root } = setup();
+    const s = grant(s0, 'local');
+    writeFileSync(join(root, 'plain'), 'x');
+    symlinkSync(join(root, '.git'), join(root, 'build'));
+    expect(() =>
+      resolveTapflow(granted('plain/x.apk', root, s), 'local'),
+    ).toThrow('goes through a file');
+    expect(() =>
+      resolveTapflow(granted('build/x.apk', root, s), 'local'),
+    ).toThrow('goes through a hidden path');
+  });
+
   it('refuses a directory as the build, and accepts a file that does not exist yet', () => {
     const { s: s0, root } = setup();
     const s = grant(s0, 'local');
@@ -93,6 +108,47 @@ describe('tapflow narrowed block is frozen (ADR 0051)', () => {
     expect(r.tokenEnv).toBe('TAPFLOW_TOKEN');
     r.flows.push('changed');
     expect(resolveTapflow(cfg, 'local').flows).toEqual(['mobile/*.yaml']);
+  });
+
+  it("does not freeze the caller's config, and keeps the refusal and root out of the config's reach", () => {
+    const { s, root } = setup();
+    const cfg = parseConfig(
+      {
+        defaultEnv: 'local',
+        envs: { local: { baseUrl: 'http://127.0.0.1:4200' } },
+        profiles: { admin: {} },
+        tapflow: { ...TF, allowedEnvs: ['local'] },
+      },
+      root,
+    );
+    const out = effectiveConfig(
+      cfg,
+      requireTrust(s, { projectDir: cfg.root, flowsDir: cfg.flowsPath }),
+    );
+    expect(Object.isFrozen(cfg.tapflow?.build)).toBe(false);
+    expect(Object.isFrozen(cfg.tapflow?.flows)).toBe(false);
+    expect(Object.isFrozen(cfg.tapflow?.allowedEnvs)).toBe(false);
+    const view = out.cfg.trustView;
+    if (view === undefined) throw new Error('no view');
+    view.tapflowRefused = undefined;
+    out.cfg.root = '/elsewhere';
+    expect(refusal(out.cfg, 'local').message).toContain('no tapflow section');
+    const g = grant(s, 'local');
+    const cfg2 = parseConfig(
+      {
+        defaultEnv: 'local',
+        envs: { local: { baseUrl: 'http://127.0.0.1:4200' } },
+        profiles: { admin: {} },
+        tapflow: { ...TF, allowedEnvs: ['local'] },
+      },
+      root,
+    );
+    const ok = effectiveConfig(
+      cfg2,
+      requireTrust(g, { projectDir: cfg2.root, flowsDir: cfg2.flowsPath }),
+    );
+    ok.cfg.root = '/elsewhere';
+    expect(resolveTapflow(ok.cfg, 'local').root).toBe(root);
   });
 
   it('refuses a block that effectiveConfig did not narrow, however it is built', () => {

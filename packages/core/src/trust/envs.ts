@@ -1,3 +1,4 @@
+import { canonicalOrigin } from '../foundation/index.js';
 import { assertCanWrite } from './admin.js';
 import { TrustError } from './errors.js';
 import {
@@ -155,7 +156,11 @@ export function addTrustedEnv(
       'trust_entry_invalid',
       `The env "${name}" is already in the trust store; nothing was changed.`,
     );
-  if (trustedTapflow(fresh)?.grants.some((g) => g.origin === env.origin))
+  if (
+    trustedTapflow(fresh)?.grants.some(
+      (g) => g.origin === canonicalOrigin(env.origin),
+    )
+  )
     throw new TrustError(
       'trust_entry_invalid',
       `${env.origin} is a Tapflow relay in this store; an env cannot share its origin.`,

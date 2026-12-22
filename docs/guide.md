@@ -91,9 +91,12 @@ tapflow:
 
 ```bash
 npx flowctl trust add tapflow local http://192.168.1.20:4000 TAPFLOW_TOKEN
+npx flowctl trust add tapflow staging http://192.168.1.20:4000 TAPFLOW_TOKEN
 ```
 
-The variable must not be one System 1 or a profile uses. The verdict will be Tapflow's exit code and JUnit file, never a model. `tapflow flow run` is experimental upstream.
+Without the second grant, `staging` is dropped from `allowedEnvs` with a warning.
+
+Plain `http` and `ws` work only for `localhost` and IPv4 literals on a private network (`mac.local` is not one; use `https` or `wss`). The variable must not be one System 1 or a profile uses. A variable may be granted to several relays; the repo picks one. `flows` entries end in `.yaml` or `.yml` and have no dot-leading part. The verdict will be Tapflow's exit code and JUnit file, never a model. `tapflow flow run` is experimental upstream.
 
 ## The trust store
 

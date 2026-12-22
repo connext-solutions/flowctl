@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigError, parseConfig } from '../../src/index.js';
-import { parseRelay } from '../../src/foundation/index.js';
+import {
+  canonicalOrigin,
+  parseRelay,
+  readTokenEnv,
+} from '../../src/foundation/index.js';
+import { TapflowSchema } from '../../src/config/index.js';
 
 const BASE = {
   defaultEnv: 'local',
@@ -112,6 +117,32 @@ describe('tapflow config block', () => {
     ['a flow with a control char', { flows: ['a\u0007b'] }],
     ['a flow segment ending in a dot', { flows: ['a./x'] }],
     ['a flow segment ending in a space', { flows: ['a /x'] }],
+    ['a dot-leading flow glob', { flows: ['.*/x.yaml'] }],
+    ['a ? dot glob', { flows: ['.?/x.yaml'] }],
+    ['a dotfile flow', { flows: ['.env.yaml'] }],
+    ['a hidden directory flow', { flows: ['.aws/creds.yaml'] }],
+    ['a star-only flow', { flows: ['*'] }],
+    ['a double-star flow', { flows: ['**'] }],
+    ['a double-star directory flow', { flows: ['**/x.yaml'] }],
+    ['a star-dot-star flow', { flows: ['*.*'] }],
+    ['a non-yaml flow', { flows: ['mobile/login.txt'] }],
+    ['an .env* flow', { flows: ['.env*'] }],
+    ['a zero-width char in a flow', { flows: ['a\u200bb.yaml'] }],
+    [
+      'a bidi override in a build path',
+      { build: { path: 'a\u202eb.apk', platform: 'ios' } },
+    ],
+    ['a line separator in a flow', { flows: ['a\u2028b.yaml'] }],
+    [
+      'a C1 control in a build path',
+      { build: { path: 'a\u0085b.apk', platform: 'ios' } },
+    ],
+    [
+      'a non-NFC build path',
+      { build: { path: 'e\u0301.apk', platform: 'ios' } },
+    ],
+    ['a zero-width char in the relay', { relayUrl: 'http://ho\u200bst:4000' }],
+    ['port 0', { relayUrl: 'http://192.168.1.20:0' }],
     ['a bad env name', { allowedEnvs: ['Local'] }],
     [
       'too many envs',
@@ -119,6 +150,93 @@ describe('tapflow config block', () => {
     ],
   ])('rejects %s', (_n, patch) => {
     expect(() => parse(patch)).toThrow(ConfigError);
+  });
+});
+
+describe('oversized input is rejected before any other check', () => {
+  it.each([
+    ['tokenEnv', { tokenEnv: 'A'.repeat(5_000_000) }],
+    ['device', { device: 'a'.repeat(5_000_000) }],
+    ['relayUrl', { relayUrl: `http://${'a'.repeat(5_000_000)}` }],
+    [
+      'build.path',
+      { build: { path: `${'a'.repeat(5_000_000)}.apk`, platform: 'ios' } },
+    ],
+    ['a flow', { flows: ['a'.repeat(5_000_000)] }],
+  ])('%s yields one issue', (_n, patch) => {
+    const r = TapflowSchema.safeParse({ ...TF, ...patch });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues).toHaveLength(1);
+    expect(r.error?.issues[0]?.code).toBe('too_big');
+  });
+});
+
+describe('accepted flows', () => {
+  it.each(['mobile/*.yaml', 'a/b/login.yml', '*/x.YAML', 'flow?.yaml'])(
+    'accepts %s',
+    (f) => {
+      expect(parse({ flows: [f] }).tapflow?.flows).toEqual([f]);
+    },
+  );
+});
+
+describe('relay hosts that are refused or kept apart', () => {
+  it.each([
+    'http://[::a00:5]',
+    'http://[::7f00:1]',
+    'http://[::127.0.0.1]',
+    'https://[64:ff9b::a00:5]',
+    'https://[2002:a00:5::1]',
+    'https://[::ffff:0:a00:5]',
+    'https://[fe80::1]',
+    'https://[febf::1]',
+    'https://[fc00::1]',
+    'https://[fd12::1]',
+    'https://[ff02::1]',
+    'https://0.1.2.3',
+    'https://224.0.0.1',
+    'https://239.255.255.255',
+    'https://255.255.255.255',
+    'https://[::ffff:0:5]',
+    'https://[::1:2]',
+  ])('refuses %s', (relay) => {
+    expect(parseRelay(relay)).toBeUndefined();
+  });
+
+  it('keeps loopback [::1], and real IPv6 never becomes IPv4', () => {
+    expect(parseRelay('http://[::1]:4000')?.hostname).toBe('[::1]');
+    expect(parseRelay('https://[2001:db8::1:2]')?.hostname).toBe(
+      '[2001:db8::1:2]',
+    );
+    expect(parseRelay('https://[2001:db8::a00:5]')?.hostname).toBe(
+      '[2001:db8::a00:5]',
+    );
+  });
+
+  it('canonicalises origins the way the store compares them', () => {
+    expect(canonicalOrigin('http://a.com.:4000')).toBe('http://a.com:4000');
+    expect(canonicalOrigin('http://[::ffff:a00:5]:4000')).toBe(
+      'http://10.0.0.5:4000',
+    );
+    expect(canonicalOrigin('not an origin')).toBe('not an origin');
+  });
+});
+
+describe('readTokenEnv', () => {
+  it.each([
+    ['a plain value', 'abc', 'abc'],
+    ['an empty value', '', undefined],
+    ['a CR', 'a\rb', undefined],
+    ['a LF', 'a\nb', undefined],
+    ['a NUL', 'a\u0000b', undefined],
+    ['a C1 control', 'a\u0085b', undefined],
+  ])('%s', (_n, value, out) => {
+    expect(readTokenEnv('T', { T: value })).toBe(out);
+  });
+
+  it('reads only own properties', () => {
+    expect(readTokenEnv('toString', {})).toBeUndefined();
+    expect(readTokenEnv('MISSING', {})).toBeUndefined();
   });
 });
 

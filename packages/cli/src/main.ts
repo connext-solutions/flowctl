@@ -272,7 +272,9 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     if (trusted !== undefined) {
       const effective = effectiveConfig(cfg, trusted);
       for (const w of effective.warnings)
-        process.stderr.write(`flowctl: warning: ${w}\n`);
+        process.stderr.write(
+          `flowctl: warning: ${terminalSafe(w, Infinity)}\n`,
+        );
       cfg = effective.cfg;
     }
     return await HANDLERS[name]({ cfg, args, values, trusted, store });
@@ -290,7 +292,7 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
       return 2;
     }
     if (e instanceof ConfigError || e instanceof FlowError) {
-      process.stderr.write(`flowctl: ${e.message}\n`);
+      process.stderr.write(`flowctl: ${terminalSafe(e.message, Infinity)}\n`);
       return 2;
     }
     throw e;

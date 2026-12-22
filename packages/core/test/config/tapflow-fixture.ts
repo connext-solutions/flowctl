@@ -70,7 +70,8 @@ export const grant = (
   relay = LAN,
   tokenEnv = 'TAPFLOW_TOKEN',
 ): TrustStore => {
-  addTapflow(s, testOwnerKey(), { env, relay, tokenEnv });
+  const add = { env, relay, tokenEnv };
+  addTapflow(s, testOwnerKey(), add, planTapflow(s, add).after);
   return TrustStore.open(s.dir);
 };
 

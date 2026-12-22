@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addSystem1,
   addTapflow,
+  planTapflow,
   loadOwnerKey,
   planRotation,
   rotateOwner,
@@ -34,11 +35,13 @@ describe('trust key rotate-owner (ADR 0025 Amendment 2026-11-02 section 5)', () 
         apiKeyEnv: 'TYPESAFE_API_KEY',
         envs: ['local'],
       });
-      addTapflow(TrustStore.open(storeDir), key, {
+      const add = {
         env: 'local',
         relay: 'http://127.0.0.1:4000',
         tokenEnv: 'TAPFLOW_TOKEN',
-      });
+      };
+      const open = TrustStore.open(storeDir);
+      addTapflow(open, key, add, planTapflow(open, add).after);
       const plan = planRotation(storeDir);
       expect(plan.counts).toMatchObject({
         projects: 1,

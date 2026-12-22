@@ -6,10 +6,18 @@ export const isTokenEnvName = (name: string): boolean =>
   /^[A-Z][A-Z0-9_]{0,127}$/.test(name);
 
 /**
+ * True when `text` holds a control, format (zero-width, bidi override), line or paragraph separator character, or is not
+ * in Unicode NFC form: text that looks like something else on a screen or in a log.
+ */
+export const hasHiddenChars = (text: string): boolean =>
+  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text) || text.normalize('NFC') !== text;
+
+/**
  * The value of the token variable `name` in `env`, read only from `env`'s own properties.
  *
  * @param env pass `process.env`; it is a parameter so core never reads the process environment for a token itself.
- * @returns the value, or `undefined` when the variable is absent, not a string or empty.
+ * @returns the value, or `undefined` when the variable is absent, not a string, empty, or holds a control character
+ *   (a CR, LF or NUL would break a header or a handshake it is put in).
  * @example readTokenEnv(cfg.tokenEnv, process.env)
  */
 export function readTokenEnv(
@@ -18,32 +26,53 @@ export function readTokenEnv(
 ): string | undefined {
   if (!Object.hasOwn(env, name)) return undefined;
   const v = env[name];
-  return typeof v === 'string' && v !== '' ? v : undefined;
+  return typeof v === 'string' && v !== '' && !/\p{Cc}/u.test(v)
+    ? v
+    : undefined;
 }
 
 const MAX_RELAY_LENGTH = 256;
 const RELAY_SHAPE = /^(?:wss?|https?):\/\/[^/]+\/?$/i;
 const BAD_CHARS = /[\s\\?#]/u;
-const hasControl = (s: string): boolean =>
-  [...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
-const EMBEDDED_V4 = /^\[::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/;
+const MAPPED_V4 = /^\[::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/;
 
-/** An IPv4 address held in an IPv6 literal (`[::ffff:a00:5]`) as dotted decimal; any other host unchanged. */
+/** An IPv4 address held in an IPv4-mapped IPv6 literal (`[::ffff:a00:5]`, only that form) as dotted decimal; any other host unchanged. */
 const unmapped = (hostname: string): string => {
-  const m = EMBEDDED_V4.exec(hostname);
+  const m = MAPPED_V4.exec(hostname);
   if (m === null) return hostname;
   const hi = parseInt(m[1] ?? '0', 16);
   const lo = parseInt(m[2] ?? '0', 16);
   return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
 };
 
-const refusedHost = (h: string): boolean =>
-  h === '' ||
-  h === '[::]' ||
-  h === '0.0.0.0' ||
-  h.startsWith('169.254.') ||
-  (!h.startsWith('[') &&
-    h.split('.').some((l) => l === '' || l.startsWith('-')));
+const V4 = /^(\d+)\.(\d+)\.\d+\.\d+$/;
+const REFUSED_V6 = [
+  /^\[::[0-9a-f]{1,4}(?::[0-9a-f]{1,4})?\]$/,
+  /^\[64:ff9b:/,
+  /^\[2002:/,
+  /^\[::ffff:0:/,
+  /^\[fe[89ab][0-9a-f]:/,
+  /^\[f[cd][0-9a-f]{2}:/,
+  /^\[ff[0-9a-f]{2}:/,
+];
+
+/**
+ * True for a host a relay may never be: empty, unspecified, `0.0.0.0/8`, link-local `169.254.0.0/16`, multicast and
+ * reserved `224.0.0.0/3`, an IPv6 literal that embeds an IPv4 address or is link-local, unique-local, multicast, NAT64
+ * (`64:ff9b::/96`), 6to4 (`2002::/16`) or SIIT (`::ffff:0:0:0/96`); only `[::1]` of the `::` forms stays. A host with an
+ * empty label or a label starting with `-` is refused too.
+ */
+const refusedHost = (h: string): boolean => {
+  if (h === '' || h === '[::]') return true;
+  if (h === '[::1]') return false;
+  const v4 = V4.exec(h);
+  if (v4 !== null) {
+    const a = Number(v4[1]);
+    return a === 0 || a >= 224 || (a === 169 && v4[2] === '254');
+  }
+  if (h.startsWith('[')) return REFUSED_V6.some((re) => re.test(h));
+  return h.split('.').some((l) => l === '' || l.startsWith('-'));
+};
 
 /** A relay URL in the one form consumers may use, and the origin the trust store compares it by. */
 export interface ParsedRelay {
@@ -62,17 +91,26 @@ export interface ParsedRelay {
 /**
  * Parses a Tapflow relay URL: `ws`, `wss`, `http` or `https`, a host and an optional port, nothing else (no user,
  * password, path beyond `/`, query, hash, backslash, whitespace or control character; at most 256 characters).
- * An unspecified (`0.0.0.0`, `[::]`) or link-local (`169.254.0.0/16`) address and a host with an empty label are refused.
+ * Port 0 and the hosts {@link refusedHost} lists are refused.
  *
  * @returns the canonical form, or `undefined` for anything else.
  */
 export function parseRelay(raw: string): ParsedRelay | undefined {
-  if (raw.length > MAX_RELAY_LENGTH || BAD_CHARS.test(raw) || hasControl(raw))
+  if (
+    raw.length > MAX_RELAY_LENGTH ||
+    BAD_CHARS.test(raw) ||
+    hasHiddenChars(raw)
+  )
     return undefined;
   if (!RELAY_SHAPE.test(raw)) return undefined;
   try {
     const u = new URL(raw);
-    if (u.username !== '' || u.password !== '' || u.pathname !== '/')
+    if (
+      u.username !== '' ||
+      u.password !== '' ||
+      u.pathname !== '/' ||
+      u.port === '0'
+    )
       return undefined;
     const hostname = unmapped(u.hostname.toLowerCase().replace(/\.$/, ''));
     if (refusedHost(hostname)) return undefined;
@@ -88,3 +126,10 @@ export function parseRelay(raw: string): ParsedRelay | undefined {
     return undefined;
   }
 }
+
+/**
+ * `origin` in the form the trust store compares relays by: through {@link parseRelay}, so a trailing dot, an IPv4-mapped
+ * IPv6 literal and a default port read the same. A value it does not parse stays as it is.
+ */
+export const canonicalOrigin = (origin: string): string =>
+  parseRelay(origin)?.origin ?? origin;

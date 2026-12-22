@@ -27,6 +27,8 @@ export {
 } from './safe-fs.js';
 export { isPrivateHost } from './hosts.js';
 export {
+  canonicalOrigin,
+  hasHiddenChars,
   isTokenEnvName,
   parseRelay,
   type ParsedRelay,

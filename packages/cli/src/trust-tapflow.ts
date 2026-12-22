@@ -19,15 +19,39 @@ const show = (s: TrustedTapflow | undefined): string =>
         )
         .join('');
 
+const WELL_KNOWN_SECRET =
+  /^(?:AWS_.*|.*_SECRET_ACCESS_KEY|GITHUB_TOKEN|GH_TOKEN|NPM_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY)$/;
+
+/** True for a variable name that usually holds a cloud or API secret, not a Tapflow token. */
+export const isWellKnownSecretName = (name: string): boolean =>
+  WELL_KNOWN_SECRET.test(name);
+
 /**
- * `flowctl trust add tapflow <env> <relay> <TOKEN_ENV>`: shows the store's `tapflow` section before and after, asks for
- * the nonce, and signs the new section with the owner key (ADR 0051). From then on a repo `tapflow.relayUrl`,
- * `tokenEnv` or `allowedEnvs` outside the section turns Tapflow off.
+ * The text the owner confirms: the grants before and after, the token variable, and a loud warning for a variable that
+ * is usually a cloud or API secret.
+ */
+export function tapflowScreen(
+  before: TrustedTapflow | undefined,
+  after: TrustedTapflow,
+  add: { relay: string; tokenEnv: string },
+): string {
+  const warn = isWellKnownSecretName(add.tokenEnv)
+    ? `WARNING: ${add.tokenEnv} usually holds a cloud or API secret. Its value will be sent to ${add.relay}. Use a variable that holds only the Tapflow token.\n`
+    : '';
+  return displayText(
+    `\nTapflow on this machine, now:\n${show(before)}after:\n${show(after)}TOKEN VARIABLE: ${add.tokenEnv}\n${warn}Tapflow uploads your build and sends the value of ${add.tokenEnv} to ${add.relay}; allow only a relay you run, and a variable that holds only its token.\n`,
+  );
+}
+
+/**
+ * `flowctl trust add tapflow <env> <relay> <TOKEN_ENV>`: opens the terminal first (a caller without one learns
+ * nothing), shows the store's `tapflow` grants before and after, asks for the nonce, and signs the new section with the
+ * owner key (ADR 0051). From then on a repo `tapflow` block outside the grants turns Tapflow off.
  *
- * @throws {TrustError} `trust_entry_invalid` (not a relay, not a variable name, a System 1 variable, an env not trusted
- *   or production, a production host, the env's own origin, plain http off this network, nothing new), `tty_required`,
- *   `confirmation_mismatch`, `key_unlock_failed`, `store_busy`; `trust_tampered` for a key that is not the pinned one
- *   or a store changed outside flowctl.
+ * @throws {TrustError} `tty_required` first; `trust_entry_invalid` (not a relay, not a variable name, a System 1 or
+ *   profile variable, an env not trusted or production, a production host, an env's origin, plain http off this
+ *   network, nothing new), `confirmation_mismatch`, `key_unlock_failed`, `store_busy`; `trust_tampered` for a key that
+ *   is not the pinned one or a store changed outside flowctl.
  */
 export function trustAddTapflow(
   store: TrustStore,
@@ -36,14 +60,10 @@ export function trustAddTapflow(
 ): void {
   const [env = '', relay = '', tokenEnv = ''] = args;
   const add = { env, relay, tokenEnv };
-  const { before, after } = planTapflow(store, add);
   const tty = openTty();
   try {
-    tty.write(
-      displayText(
-        `\nTapflow on this machine, now:\n${show(before)}after:\n${show(after)}TOKEN VARIABLE: ${tokenEnv}\nTapflow uploads your build and sends the value of ${tokenEnv} to ${relay}; allow only a relay you run, and a variable that holds only its token.\n`,
-      ),
-    );
+    const { before, after } = planTapflow(store, add);
+    tty.write(tapflowScreen(before, after, add));
     confirmNonce(tty, `allow Tapflow at ${relay} with ${tokenEnv} in ${env}`);
     const key = loadOwnerKey(
       defaultKeyDir(),
