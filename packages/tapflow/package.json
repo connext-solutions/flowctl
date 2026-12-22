@@ -1,0 +1,21 @@
+{
+  "name": "@flowctl/tapflow",
+  "version": "0.5.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/connext-solutions/flowctl.git",
+    "directory": "packages/tapflow"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}

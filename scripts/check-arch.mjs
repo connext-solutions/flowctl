@@ -60,6 +60,7 @@ const PACKAGE_DEPS = {
   core: [],
   cli: ['core'],
   mcp: ['core'],
+  tapflow: [],
   'fixture-app': [],
   'plugin-example': ['core'],
 };
@@ -67,6 +68,7 @@ const PACKAGE_NAMES = {
   '@flowctl/core': 'core',
   '@flowctl/cli': 'cli',
   '@flowctl/mcp': 'mcp',
+  '@flowctl/tapflow': 'tapflow',
   '@flowctl/fixture-app': 'fixture-app',
   '@acme/flowctl-plugin-example': 'plugin-example',
 };
