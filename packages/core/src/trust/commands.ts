@@ -13,6 +13,9 @@ import type { TrustStore } from './store.js';
  * `init` is unguarded for a different reason: it needs no store because it reads and writes no trust data, only
  * the project's config, example flow and `.gitignore`, and never overwrites (ADR 0046).
  *
+ * An `interactive` command ends in the owner's terminal (`/dev/tty`): the CLI checks its arguments, then requires a
+ * terminal, and only then reads the config or the store, so a piped or scripted caller learns nothing about the store.
+ *
  * A `storeOnly` command needs the store but not this project's entry: `trust add project` is how a checkout gets
  * one.
  *
@@ -28,31 +31,40 @@ export const COMMANDS = {
   cleanup: { guarded: true },
   observe: { guarded: true },
   reconcile: { guarded: true },
-  'trust init': { guarded: false },
+  'trust init': { guarded: false, interactive: true },
   'trust verify-bundle': { guarded: false },
-  'trust export': { guarded: true, storeOnly: true },
-  'trust hook': { guarded: true },
-  'trust add env': { guarded: true },
-  'trust add profile': { guarded: true },
-  'trust add project': { guarded: true, storeOnly: true },
-  'trust add default-env': { guarded: true },
-  'trust add language': { guarded: true },
-  'trust add locale': { guarded: true },
-  'trust add production-origin': { guarded: true },
-  'trust add system1': { guarded: true },
-  'trust add origin': { guarded: true },
-  'trust key rotate-owner': { guarded: true, storeOnly: true },
-  'trust key new': { guarded: true, storeOnly: true },
-  'trust key add': { guarded: true, storeOnly: true },
-  'trust key revoke': { guarded: true, storeOnly: true },
-  'trust add destructive': { guarded: true },
-  'trust revoke destructive': { guarded: true },
+  'trust export': { guarded: true, storeOnly: true, interactive: true },
+  'trust hook': { guarded: true, interactive: true },
+  'trust add env': { guarded: true, interactive: true },
+  'trust add profile': { guarded: true, interactive: true },
+  'trust add project': { guarded: true, storeOnly: true, interactive: true },
+  'trust add default-env': { guarded: true, interactive: true },
+  'trust add language': { guarded: true, interactive: true },
+  'trust add locale': { guarded: true, interactive: true },
+  'trust add production-origin': { guarded: true, interactive: true },
+  'trust add system1': { guarded: true, interactive: true },
+  'trust add origin': { guarded: true, interactive: true },
+  'trust add tapflow': { guarded: true, interactive: true },
+  'trust key rotate-owner': {
+    guarded: true,
+    storeOnly: true,
+    interactive: true,
+  },
+  'trust key new': { guarded: true, storeOnly: true, interactive: true },
+  'trust key add': { guarded: true, storeOnly: true, interactive: true },
+  'trust key revoke': { guarded: true, storeOnly: true, interactive: true },
+  'trust add destructive': { guarded: true, interactive: true },
+  'trust revoke destructive': { guarded: true, interactive: true },
+  'trust revoke tapflow': { guarded: true, interactive: true },
   'mcp flow_run': { guarded: true },
   'mcp flow_step': { guarded: true },
   'mcp flow_wait': { guarded: true },
   'mcp flow_save': { guarded: true },
   'mcp flow_replay': { guarded: true },
-} as const satisfies Record<string, { guarded: boolean; storeOnly?: true }>;
+} as const satisfies Record<
+  string,
+  { guarded: boolean; storeOnly?: true; interactive?: true }
+>;
 
 /** The name of a registered command, e.g. `replay`, `trust add env` or `mcp flow_run`. */
 export type CommandName = keyof typeof COMMANDS;

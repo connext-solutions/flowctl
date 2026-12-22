@@ -1,3 +1,4 @@
+import { originKey } from '../foundation/index.js';
 import { assertCanWrite } from './admin.js';
 import { TrustError } from './errors.js';
 import {
@@ -8,6 +9,7 @@ import {
 import type { OwnerKey } from './owner-key.js';
 import type { EnvClass } from './schema.js';
 import { TrustStore } from './store.js';
+import { trustedTapflow } from './tapflow.js';
 import { replaceStoreDoc } from './write.js';
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -153,6 +155,15 @@ export function addTrustedEnv(
     throw new TrustError(
       'trust_entry_invalid',
       `The env "${name}" is already in the trust store; nothing was changed.`,
+    );
+  if (
+    trustedTapflow(fresh)?.grants.some(
+      (g) => originKey(g.origin) === originKey(env.origin),
+    )
+  )
+    throw new TrustError(
+      'trust_entry_invalid',
+      `${env.origin} is a Tapflow relay in this store; an env cannot share its origin.`,
     );
   const known: Record<string, TrustedEnvAnswer> = { [name]: env };
   for (const other of Object.keys(fresh.data.envs)) {

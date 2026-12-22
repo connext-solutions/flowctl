@@ -3,20 +3,16 @@ import {
   type ProjectSetting,
   cleanupRun,
   COMMANDS,
-  ConfigError,
   defaultStoreDir,
   effectiveConfig,
-  FlowError,
   type LoadedConfig,
   loadConfig,
   login,
   requireStore,
   requireTrust,
-  RunError,
   type Trusted,
   TrustError,
   type TrustStore,
-  USAGE_KINDS,
 } from '@flowctl/core';
 import {
   ARITY,
@@ -32,7 +28,7 @@ import { waitForLogin } from './login-wait.js';
 import { observeCmd } from './observe-cmd.js';
 import { replayCmd } from './replay-cmd.js';
 import { reconcileCmd } from './reconcile-cmd.js';
-import { formatCleanup, terminalSafe } from './summary.js';
+import { formatCleanup } from './summary.js';
 import {
   trustAddEnv,
   trustAddProfile,
@@ -49,12 +45,16 @@ import {
   trustAddDestructive,
 } from './trust-destructive-add.js';
 import { trustAddSystem1 } from './trust-system1.js';
+import { trustAddTapflow, trustRevokeTapflow } from './trust-tapflow.js';
 import { trustRotateOwner } from './trust-key.js';
 import { trustKeyAdd } from './trust-key-add.js';
 import { trustKeyNew } from './trust-key-new.js';
 import { trustKeyRevoke } from './trust-key-revoke.js';
 import { trustAddProductionOrigin, trustSetProject } from './trust-settings.js';
 import { MID_ROTATION, openFor } from './open-store.js';
+import { precheck } from './precheck.js';
+import { reportError, terminalSafeLines } from './report-error.js';
+import { assertTty } from './trust-tty.js';
 import { USAGE } from './usage.js';
 
 export { USAGE } from './usage.js';
@@ -62,6 +62,11 @@ export { USAGE } from './usage.js';
 /** What the CLI takes from its caller; the bin passes the owner's default store, a test an injected one. */
 export interface CliDeps {
   openStore: () => TrustStore | undefined;
+  /**
+   * Test seam, never set by the real CLI: skips the up-front terminal check of an interactive command, so a test can
+   * reach the validation the command makes before it opens `/dev/tty` (which then still ends `tty_required`).
+   */
+  skipTtyCheck?: true;
 }
 
 interface Ctx {
@@ -116,7 +121,7 @@ const HANDLERS: Record<
     replayCmd(cfg, args, values, trusted?.store, write),
   login: async ({ cfg, args, values }) => {
     const path = await login(cfg, {
-      warn: (m) => process.stderr.write(`flowctl: ${terminalSafe(m)}\n`),
+      warn: (m) => process.stderr.write(`flowctl: ${terminalSafeLines(m)}\n`),
       profile: args[0] ?? '',
       env: values.env,
       waitForUser: waitForLogin,
@@ -183,6 +188,10 @@ const HANDLERS: Record<
     trustAddSystem1(trustedOf(c).store, c.args, write);
     return 0;
   },
+  'trust add tapflow': (c) => {
+    trustAddTapflow(trustedOf(c).store, c.args, write);
+    return 0;
+  },
   'trust key rotate-owner': () => {
     trustRotateOwner(write);
     return 0;
@@ -204,6 +213,10 @@ const HANDLERS: Record<
     trustAddDestructive(c.cfg, trustedOf(c).store, c.args, o, write);
     return 0;
   },
+  'trust revoke tapflow': (c) => {
+    trustRevokeTapflow(trustedOf(c).store, c.args, write);
+    return 0;
+  },
   'trust revoke destructive': (c) => {
     trustRevokeDestructive(c.cfg, trustedOf(c).store, c.args[0] ?? '', write);
     return 0;
@@ -219,8 +232,9 @@ const HANDLERS: Record<
  * Parses `argv`, runs `init` before anything is read, checks the trust store for a guarded command (ADR 0025 section 3), runs the command and
  * returns its exit code. `--help` is the only command handled before parsing.
  *
- * @remarks The guard runs after the config is read (a read-only step) and before anything else, so a guarded
- *   command without a store touches no file.
+ * @remarks A `trust add` command first needs a terminal, before it reads the config or the store. Any other guarded
+ *   command reads the config (a read-only step), then the guard runs, so a guarded command without a store touches
+ *   no file.
  */
 export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
   if (argv[0] === '--help' || argv[0] === '-h') {
@@ -250,8 +264,11 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
       trustVerifyBundle(args, values, defaultStoreDir(), write);
       return 0;
     }
+    precheck(name, args, values);
+    const command: { guarded: boolean; storeOnly?: true; interactive?: true } =
+      COMMANDS[name];
+    if (command.interactive === true && deps.skipTtyCheck !== true) assertTty();
     let cfg = loadConfig(values.config);
-    const command: { guarded: boolean; storeOnly?: true } = COMMANDS[name];
     const opened = command.guarded ? openFor(name, deps) : undefined;
     let store: TrustStore | undefined;
     let trusted: Trusted | undefined;
@@ -267,25 +284,11 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     if (trusted !== undefined) {
       const effective = effectiveConfig(cfg, trusted);
       for (const w of effective.warnings)
-        process.stderr.write(`flowctl: warning: ${w}\n`);
+        process.stderr.write(`flowctl: warning: ${terminalSafeLines(w)}\n`);
       cfg = effective.cfg;
     }
     return await HANDLERS[name]({ cfg, args, values, trusted, store });
   } catch (e) {
-    if (e instanceof TrustError) {
-      process.stderr.write(`flowctl: ${e.kind}: ${e.message}\n`);
-      return USAGE_KINDS.includes(e.kind) ? 2 : 3;
-    }
-    if (e instanceof RunError) {
-      process.stderr.write(
-        `flowctl: ${e.kind}: ${terminalSafe(e.message, Infinity)}\n`,
-      );
-      return 2;
-    }
-    if (e instanceof ConfigError || e instanceof FlowError) {
-      process.stderr.write(`flowctl: ${e.message}\n`);
-      return 2;
-    }
-    throw e;
+    return reportError(e);
   }
 }

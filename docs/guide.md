@@ -75,6 +75,29 @@ flowctl's prompts were tuned on Jev, so Clef has not been measured yet; replay n
 
 Every run also has a wall-clock budget, `target.budgets.wallClockMs` (10 minutes, the default and the maximum): when it runs out the run is stopped mid-step and ends `error: budget_exceeded`.
 
+### Tapflow mobile target (experimental)
+
+An optional `tapflow` block configures a [Tapflow](https://www.tapflow.dev) relay for mobile flows (ADR 0051). The config and the trust grant exist now; the command that runs flows through the relay comes in a later change. The owner allows a grant once on this machine: one env, one relay and one token variable together. The repo can only choose among the grants:
+
+```yaml
+tapflow:
+  relayUrl: ws://192.168.1.20:4000   # scheme, host and optional port only
+  tokenEnv: TAPFLOW_TOKEN            # the variable's NAME (upper case), never the token
+  device: iPhone 15
+  build: { path: build/App.app.zip, platform: ios }  # .app.zip, .tar.gz, .tgz or .apk, inside this folder
+  flows: [mobile/*.yaml]                             # relative globs
+  allowedEnvs: [local, staging]
+```
+
+```bash
+npx flowctl trust add tapflow local http://192.168.1.20:4000 TAPFLOW_TOKEN
+npx flowctl trust add tapflow staging http://192.168.1.20:4000 TAPFLOW_TOKEN
+```
+
+Without the second grant, `staging` is dropped from `allowedEnvs` with a warning.
+
+Plain `http` and `ws` work only for `localhost` and IPv4 literals on a private network (`mac.local` is not one; use `https` or `wss`). The variable must not be one System 1 or a profile uses. A variable may be granted to several relays; the repo picks one. `flows` entries (at most 3 `*` per name) end in `.yaml` or `.yml`; `*` and a whole-segment `**` (`flows/**/*.yaml`) work, and no part may start with a dot except a first part of exactly `.tapflow` or `.maestro`. The token variable must start with `TAPFLOW_` (for example `TAPFLOW_TOKEN`); any other name, such as `GITHUB_TOKEN`, is refused. A glob that matches no file is an error, `?` is not supported, a block without `flows` makes the CLI report "no flows configured", and a name that starts with `-` is skipped. The relay may not share an origin with an env even through an alias (`localhost`, `*.localhost`, `127.0.0.1` and `[::1]` count as one host; a DNS name that merely resolves to loopback is not recognised). An env needs class `local` or `shared` before it can be granted (`trust add tapflow staging ...` fails for another class), the relay may not share an origin with any env, and IPv6 ULA (`fc00::/7`) LAN addresses are not supported; use an IPv4 address or `https`. The verdict will be Tapflow's exit code and JUnit file, never a model. `tapflow flow run` is experimental upstream.
+
 ## The trust store
 
 `flowctl trust init` (once per machine, interactive) records what this machine allows. You type each env's class (`production`, `shared` or `local`), the production origins, the default env, the language and the locale, then a passphrase for your owner key. The new passphrase is shown as you type or paste it, so you can check it; the prompts that later ask for it stay hidden. The folder that holds `flowctl.config.yaml` must be a git repository with at least one commit.

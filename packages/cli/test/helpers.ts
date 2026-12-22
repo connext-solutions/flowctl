@@ -54,12 +54,14 @@ const stores = new Map<string, TrustStore>();
 
 /**
  * Runs the CLI with a trust store registering the project of the `--config` file in `argv` (made once per
- * file), the way an owner who ran `flowctl trust init` would. Without `--config` there is no store.
+ * file), the way an owner who ran `flowctl trust init` would. Without `--config` there is no store. The up-front terminal
+ * check is skipped (a test seam), so a test reaches the validation a command makes before it opens `/dev/tty`.
  */
 export function cli(argv: string[]): Promise<number> {
   const at = argv.indexOf('--config');
   const file = at < 0 ? undefined : argv[at + 1];
   return runCli(argv, {
+    skipTtyCheck: true,
     openStore: () => {
       if (file === undefined) return undefined;
       const known = stores.get(file);

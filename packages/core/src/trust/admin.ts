@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { escapeCodePoints, HIDDEN_PATTERN } from '../foundation/index.js';
 import { join } from 'node:path';
 import {
   type Closure,
@@ -149,7 +150,7 @@ export function openTrustStore(): TrustStore | undefined {
   }
 }
 
-const HIDDEN = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zs}]/gu;
+const HIDDEN = new RegExp(HIDDEN_PATTERN, 'gu');
 
 /**
  * Text as a confirmation screen shows it (ADR 0025 section 3, display rules): every control, format,
@@ -158,8 +159,6 @@ const HIDDEN = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zs}]/gu;
  */
 export function displayText(text: string): string {
   return text.replace(HIDDEN, (c) =>
-    c === '\n' || c === '\t' || c === ' '
-      ? c
-      : `\\u{${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}}`,
+    c === '\n' || c === '\t' || c === ' ' ? c : escapeCodePoints(c),
   );
 }

@@ -48,7 +48,10 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const run = (argv: string[]): Promise<number> =>
-  runCli([...argv, '--config', file], { openStore: () => store });
+  runCli([...argv, '--config', file], {
+    openStore: () => store,
+    skipTtyCheck: true,
+  });
 const outside = (): string => mkdtempSync(join(tmpdir(), 'flowctl-cli-out-'));
 const NEW = [
   'trust',
@@ -107,7 +110,7 @@ describe('flowctl trust key new (T1.15)', () => {
       'plain text',
     ],
   ])('refuses %j before any prompt', async (opts, says) => {
-    expect(await run(['trust', 'key', 'new', ...opts])).toBe(3);
+    expect(await run(['trust', 'key', 'new', ...opts])).toBe(2);
     expect(err.join('')).toContain(says);
     expect(err.join('')).not.toContain('tty_required');
   });
@@ -135,10 +138,10 @@ describe('flowctl trust key new (T1.15)', () => {
 describe('flowctl trust key add (T1.15)', () => {
   it('refuses a missing option, a missing file, private key material and a bad key before any prompt', async () => {
     const good = publicFile();
-    expect(await run(ADD(good).slice(0, -2))).toBe(3);
+    expect(await run(ADD(good).slice(0, -2))).toBe(2);
     expect(err.join('')).toContain('--custody is required');
     err.length = 0;
-    expect(await run([...ADD(good).slice(0, -1), 'software'])).toBe(3);
+    expect(await run([...ADD(good).slice(0, -1), 'software'])).toBe(2);
     expect(err.join('')).toContain('must be file or hardware');
     err.length = 0;
     expect(await run(ADD(join(outside(), 'none.pub')))).toBe(3);

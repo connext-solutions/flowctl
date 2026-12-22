@@ -4,6 +4,7 @@ import {
   hostPortOf,
   isLoopback,
   productionOriginFor,
+  isTapflowToken,
   type Trusted,
   trustedEnv,
   trustedProject,
@@ -11,6 +12,7 @@ import {
   trustedSystem1,
 } from '../trust/index.js';
 import { capNumbers, MIN_CONFIDENCE } from './ceilings.js';
+import { narrowTapflow } from './tapflow.js';
 import { type EnvCeiling, narrowTarget } from './target.js';
 
 /** The configuration a guarded command runs with, and the warnings for every repo value that was ignored or capped. */
@@ -46,6 +48,9 @@ const originOf = (url: string, base?: string): string | undefined => {
  * - `system1.confidenceThreshold` may only be raised above the built-in 0.5;
  * - with a store `system1` section, `system1.allowedEnvs` must also be in its list, and an endpoint or key variable
  *   outside it turns System 1 off (`system1_not_allowed`);
+ * - `tapflow` stays inside the store's `tapflow` grants (env, relay origin and token variable together);
+ *   `tapflow.allowedEnvs` keeps only envs of class `local` or `shared` that have a matching grant (`narrowTapflow`,
+ *   ADR 0051);
  * - `maxSteps`, `runsRetention` and the timeouts are capped at their built-in ceilings ({@link CEILINGS});
  * - the `target:` section is narrowed by `narrowTarget`, and each trusted env's scope is recorded on `trustView`.
  *
@@ -119,6 +124,18 @@ export function effectiveConfig(
             view,
             warnings,
           );
+    const tapflowIn = cfg.tapflow;
+    const tapflow =
+      tapflowIn === undefined
+        ? undefined
+        : narrowTapflow(tapflowIn, classes, store, view, warnings, cfg.root);
+    if (
+      system1 !== undefined &&
+      view.system1Refused === undefined &&
+      isTapflowToken(store, system1.apiKeyEnv)
+    )
+      view.system1Refused =
+        'system1.apiKeyEnv names a variable the trust store reserves for another service; use another variable.';
     const narrowed = narrowTarget(
       cfg.target,
       ceilings,
@@ -130,6 +147,7 @@ export function effectiveConfig(
       ...cfg,
       defaultEnv,
       system1,
+      tapflow,
       target: narrowed.target,
       trustView: view,
     });

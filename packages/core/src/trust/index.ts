@@ -103,6 +103,16 @@ export { createReviewerKeyFile, type ReviewerKeyFiles } from './keys-seal.js';
 export { loadReviewerKey } from './keys-load.js';
 export { addEnvOrigin, checkEnvOrigin, type OriginSet } from './env-origins.js';
 export {
+  addTapflow,
+  checkTapflowRelay,
+  isTapflowToken,
+  planTapflow,
+  tapflowTokenConflict,
+  type TapflowGrant,
+  type TrustedTapflow,
+  trustedTapflow,
+} from './tapflow.js';
+export {
   addSystem1,
   hostPortOf,
   planSystem1,

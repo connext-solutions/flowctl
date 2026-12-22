@@ -34,7 +34,7 @@ export function exportScreen(plan: ExportPlan): string[] {
     `export for a CI runner: bundle ${plan.bundleSeq} (${plan.bundleId}) into ${displayText(plan.dir)}`,
     `layout signed, expires ${plan.expires} (${plan.days} days)`,
     ...roots,
-    `copied with their owner signatures: ${c.envs} envs, ${c.profiles} profiles, ${c.hooks} hook consents, ${c.productionOrigins} production origins, ${c.reviewerKeys} reviewer keys, ${c.system1} system1`,
+    `copied with their owner signatures: ${c.envs} envs, ${c.profiles} profiles, ${c.hooks} hook consents, ${c.productionOrigins} production origins, ${c.reviewerKeys} reviewer keys, ${c.system1} system1, ${c.tapflow} tapflow`,
     'The bundle holds no secret, but trust.log and every entry above are readable by whoever gets the bundle.',
     '',
     'The signed layout PROTECTS: delivery integrity (an altered, swapped, expired or other-owner bundle is refused),',
