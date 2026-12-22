@@ -53,6 +53,18 @@ describe('flowctl trust commands without a terminal', () => {
   );
 
   it.each([
+    [['local', 'http://h:4000?x=1', 'TAPFLOW_TOKEN'], 3, 'is not a relay'],
+    [['local', 'http://127.0.0.1:4000'], 2, 'Usage'],
+    [['local', 'http://127.0.0.1:4000', 'TAPFLOW_TOKEN'], 3, 'tty_required'],
+  ])(
+    'trust add tapflow %j exits %d with %s (ADR 0051)',
+    async (args, code, says) => {
+      expect(await run(['trust', 'add', 'tapflow', ...args])).toBe(code);
+      expect(err.join('')).toContain(says);
+    },
+  );
+
+  it.each([
     [['local', 'nowhere', 'https://api.example.com'], 'is not visit or call'],
     [['local', 'call', 'https://api.example.com/v1'], 'is not an origin'],
     [['local', 'call', 'https://api.example.com'], 'tty_required'],

@@ -113,6 +113,14 @@ const ARGV: Record<Guarded, string[]> = {
     '--runner-root',
     '/a=/b',
   ],
+  'trust add tapflow': [
+    'trust',
+    'add',
+    'tapflow',
+    'local',
+    'http://192.168.1.20:4000',
+    'TAPFLOW_TOKEN',
+  ],
   'trust add system1': [
     'trust',
     'add',

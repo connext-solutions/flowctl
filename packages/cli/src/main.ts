@@ -49,6 +49,7 @@ import {
   trustAddDestructive,
 } from './trust-destructive-add.js';
 import { trustAddSystem1 } from './trust-system1.js';
+import { trustAddTapflow } from './trust-tapflow.js';
 import { trustRotateOwner } from './trust-key.js';
 import { trustKeyAdd } from './trust-key-add.js';
 import { trustKeyNew } from './trust-key-new.js';
@@ -181,6 +182,10 @@ const HANDLERS: Record<
   },
   'trust add system1': (c) => {
     trustAddSystem1(trustedOf(c).store, c.args, write);
+    return 0;
+  },
+  'trust add tapflow': (c) => {
+    trustAddTapflow(trustedOf(c).store, c.args, write);
     return 0;
   },
   'trust key rotate-owner': () => {

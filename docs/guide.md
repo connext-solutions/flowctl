@@ -73,6 +73,26 @@ npx flowctl trust add system1 api.cloudflare.com:443 CLOUDFLARE_API_TOKEN local 
 
 flowctl's prompts were tuned on Jev, so Clef has not been measured yet; replay never uses either.
 
+### Tapflow mobile target (experimental)
+
+An optional `tapflow` block runs mobile flows on a [Tapflow](https://www.tapflow.dev) relay (ADR 0051). The relay URL, the NAME of the variable that holds the token, and the envs are allowed once on this machine; the repo can only choose among them:
+
+```yaml
+tapflow:
+  relayUrl: ws://192.168.1.20:4000   # scheme, host and optional port only
+  tokenEnv: TAPFLOW_TOKEN            # the variable's name, never the token
+  device: iPhone 15
+  build: { path: build/App.app, platform: ios }   # inside this folder
+  flows: [mobile/*.yaml]                          # relative globs
+  allowedEnvs: [local, staging]
+```
+
+```bash
+npx flowctl trust add tapflow local http://192.168.1.20:4000 TAPFLOW_TOKEN
+```
+
+The verdict is Tapflow's exit code and JUnit file, never a model. `tapflow flow run` is experimental upstream.
+
 Every run also has a wall-clock budget, `target.budgets.wallClockMs` (10 minutes, the default and the maximum): when it runs out the run is stopped mid-step and ends `error: budget_exceeded`.
 
 ## The trust store

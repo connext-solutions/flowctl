@@ -41,6 +41,7 @@ export const COMMANDS = {
   'trust add production-origin': { guarded: true },
   'trust add system1': { guarded: true },
   'trust add origin': { guarded: true },
+  'trust add tapflow': { guarded: true },
   'trust key rotate-owner': { guarded: true, storeOnly: true },
   'trust key new': { guarded: true, storeOnly: true },
   'trust key add': { guarded: true, storeOnly: true },

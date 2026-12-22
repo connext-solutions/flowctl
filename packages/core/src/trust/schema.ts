@@ -103,6 +103,20 @@ const System1Entry = z
   })
   .strict();
 
+/**
+ * Where Tapflow may run on this machine (ADR 0051), owner-signed as the scalar singleton `tapflow`: relay origins as
+ * exact `http` or `https` origins (`ws` and `wss` are stored as those), the variable names its token may come from,
+ * and the envs it may run in. The repo config can only choose among them.
+ */
+const TapflowEntry = z
+  .object({
+    allowedOrigins: z.array(z.string()),
+    tokenEnvs: z.array(z.string()),
+    allowedEnvs: z.array(Name),
+    sig: z.string(),
+  })
+  .strict();
+
 const Hex64 = z.string().regex(/^[0-9a-f]{64}$/);
 
 /**
@@ -140,6 +154,7 @@ export const TrustStoreSchema = z
     profiles: z.record(Name, ProfileEntry).default({}),
     productionOrigins: z.record(z.string(), ProductionOrigin).default({}),
     system1: System1Entry.optional(),
+    tapflow: TapflowEntry.optional(),
     destructiveConfirm: z.array(z.unknown()).default([]),
     reviewerKeys: z.array(z.unknown()).default([]),
     flowFloors: z.record(z.string(), z.number()).default({}),
