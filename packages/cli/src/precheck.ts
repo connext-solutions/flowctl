@@ -1,5 +1,7 @@
 import { checkExportOptions, ConfigError, TrustError } from '@flowctl/core';
 import type { Runnable, Values } from './argv.js';
+import { checkRunOptions } from './mobile-run.js';
+import { checkUploadOptions } from './mobile-upload.js';
 import { keyCustody, keyRequest } from './trust-key-opts.js';
 import {
   checkDestructiveOptions,
@@ -30,6 +32,8 @@ const CHECKS: Partial<Record<Runnable, (args: string[], v: Values) => void>> = {
       );
     checkExportOptions({ layout: v.layout, expires: v.expires });
   },
+  'mobile upload': (_args, v) => checkUploadOptions(v),
+  'mobile run': (_args, v) => checkRunOptions(v),
   'trust key new': (_args, v) => asUsage(() => void keyRequest(v)),
   'trust key add': (_args, v) =>
     asUsage(() => {

@@ -55,6 +55,13 @@ export const OPTIONS = {
   'min-seq': { type: 'string' },
   install: { type: 'boolean', default: false },
   'ci-pin': { type: 'string' },
+  label: { type: 'string' },
+  status: { type: 'string' },
+  timeout: { type: 'string' },
+  build: { type: 'string' },
+  upload: { type: 'boolean', default: false },
+  artifacts: { type: 'boolean', default: false },
+  'no-record': { type: 'boolean', default: false },
 } as const;
 
 /** The parsed values of {@link OPTIONS}. */
@@ -71,6 +78,8 @@ export function resolve(positionals: string[]): {
   args: string[];
 } {
   const [command = '', sub, ...rest] = positionals;
+  if (command === 'mobile' && sub !== undefined)
+    return { name: `mobile ${sub}`, args: rest };
   if (command !== 'trust')
     return {
       name: command,
@@ -115,6 +124,8 @@ export const ARITY: Record<Runnable, (n: number) => boolean> = {
   cleanup: (n) => n === 1,
   observe: (n) => n === 0,
   reconcile: (n) => n <= 1,
+  'mobile upload': (n) => n === 0,
+  'mobile run': (n) => n === 0,
   'trust init': (n) => n === 0,
   'trust verify-bundle': (n) => n === 1,
   'trust export': (n) => n === 1,

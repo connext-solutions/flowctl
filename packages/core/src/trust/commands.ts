@@ -31,6 +31,8 @@ export const COMMANDS = {
   cleanup: { guarded: true },
   observe: { guarded: true },
   reconcile: { guarded: true },
+  'mobile upload': { guarded: true },
+  'mobile run': { guarded: true },
   'trust init': { guarded: false, interactive: true },
   'trust verify-bundle': { guarded: false },
   'trust export': { guarded: true, storeOnly: true, interactive: true },

@@ -21,6 +21,13 @@ export const USAGE = `Usage:
   flowctl reconcile --gaps [--code <dir>] [--appmap <file>] [--spec <dir>] [--out <dir>] [--json] [--config <path>]
                                          write the coverage gaps between code, the latest crawl (or --appmap) and
                                          the spec as gaps.json and gaps.md (default <flows>/gaps)
+  flowctl mobile upload [--env <env>] [--label <text>] [--status Backlog|"In Progress"|Done|Rejected] [--timeout <seconds>] [--config <path>]
+                                         upload tapflow.build to the Tapflow relay the owner granted for the env and
+                                         print "build: <id>"; the token is read from the granted variable (early)
+  flowctl mobile run [--env <env>] (--build <id> | --upload) [--timeout <seconds>] [--artifacts] [--no-record] [--config <path>]
+                                         run the tapflow.flows on the granted relay and device; the verdict is
+                                         Tapflow's exit code and JUnit report; exits 0 passed, 1 failed, 2 error or
+                                         cancelled (early)
   flowctl trust init [--anchor-dir <abs dir>] [--config <path>]
                                          create this machine's trust store and owner key (interactive); the
                                          store head is also kept in the keychain, or in --anchor-dir without one

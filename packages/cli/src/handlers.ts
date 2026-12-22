@@ -10,6 +10,8 @@ import {
 import type { Runnable, Values } from './argv.js';
 import type { CliDeps } from './deps.js';
 import { waitForLogin } from './login-wait.js';
+import { mobileRun } from './mobile-run.js';
+import { mobileUpload } from './mobile-upload.js';
 import { observeCmd } from './observe-cmd.js';
 import { replayCmd } from './replay-cmd.js';
 import { reconcileCmd } from './reconcile-cmd.js';
@@ -114,6 +116,9 @@ export const HANDLERS: Record<
   observe: ({ cfg, values, trusted }) =>
     observeCmd(cfg, values, trusted?.store, write),
   reconcile: ({ cfg, args, values }) => reconcileCmd(cfg, args, values, write),
+  'mobile upload': ({ cfg, values, deps }) =>
+    mobileUpload(cfg, values, deps, write),
+  'mobile run': ({ cfg, values, deps }) => mobileRun(cfg, values, deps, write),
   'trust init': ({ cfg, values }) => {
     (values.replace ? trustReplace : trustInit)(
       cfg,

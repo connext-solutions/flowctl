@@ -35,6 +35,8 @@ const ARGV: Record<Guarded, string[]> = {
   cleanup: ['cleanup', 'r_lq3k2a1b9f0e'],
   observe: ['observe'],
   reconcile: ['reconcile', 'r_lq3k2a1b9f0e'],
+  'mobile upload': ['mobile', 'upload'],
+  'mobile run': ['mobile', 'run', '--build', '1'],
   'trust hook': ['trust', 'hook', 'leave-approve'],
   'trust add env': ['trust', 'add', 'env', 'local'],
   'trust add profile': [
