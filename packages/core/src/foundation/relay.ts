@@ -23,15 +23,21 @@ export function readTokenEnv(
   return state.kind === 'set' ? state.value : undefined;
 }
 
-/** What {@link tokenEnvState} found: nothing, a value that must not be used, or the value. */
+/** What {@link tokenEnvState} found: nothing, a value that must not be used (with the reason), or the value. */
 export type TokenEnvState =
   | { kind: 'unset' }
-  | { kind: 'invalid' }
+  | { kind: 'invalid'; reason: string }
   | { kind: 'set'; value: string };
 
+/** The shortest and the longest token a relay accepts; the same limits as the Tapflow package's `isUsableToken`. */
+export const TOKEN_LENGTH = { min: 16, max: 512 } as const;
+
 /**
- * Like {@link readTokenEnv}, but says why there is no value, so a runner can tell "not set" from "set but contains a
- * control character" (which would break a header or a handshake).
+ * Like {@link readTokenEnv}, but says why there is no value, so a runner can tell "not set" from "set but unusable".
+ * A value is usable under the rules of the Tapflow package's `isUsableToken`: 16 to 512 characters, with no white
+ * space, separator (`\p{Z}`), combining mark (`\p{M}`), control (`\p{Cc}`) or format (`\p{Cf}`) character.
+ *
+ * @returns `invalid` with a short reason that never holds the value.
  */
 export function tokenEnvState(
   name: string,
@@ -40,7 +46,14 @@ export function tokenEnvState(
   if (!Object.hasOwn(env, name)) return { kind: 'unset' };
   const v = env[name];
   if (typeof v !== 'string' || v === '') return { kind: 'unset' };
-  return /\p{Cc}/u.test(v) ? { kind: 'invalid' } : { kind: 'set', value: v };
+  const bad = (reason: string): TokenEnvState => ({ kind: 'invalid', reason });
+  if (v.length < TOKEN_LENGTH.min) return bad('too short');
+  if (v.length > TOKEN_LENGTH.max) return bad('too long');
+  if (/[\s\p{Z}]/u.test(v)) return bad('contains whitespace');
+  if (/\p{M}/u.test(v)) return bad('contains a combining mark');
+  if (/\p{Cc}/u.test(v)) return bad('contains a control character');
+  if (/\p{Cf}/u.test(v)) return bad('contains a format character');
+  return { kind: 'set', value: v };
 }
 
 const MAX_RELAY_LENGTH = 256;
@@ -149,11 +162,13 @@ export function parseRelay(raw: string): ParsedRelay | undefined {
 /**
  * The key two origins are compared by when they must not be the same service: {@link canonicalOrigin}, with every
  * loopback host (`localhost`, `127.0.0.0/8`, `[::1]`) written `loopback`, so `localhost:4200`, `127.0.0.2:4200` and
- * `[::1]:4200` meet. The port still counts, and `ws`/`http` and `wss`/`https` are one scheme each.
+ * `[::1]:4200` meet, and so do `*.localhost` (RFC 6761) and `localhost.localdomain`. The port still counts, and
+ * `ws`/`http` and `wss`/`https` are one scheme each. A DNS name that merely resolves to loopback, and the LAN address of
+ * this machine, are not collapsed.
  */
 export const originKey = (origin: string): string =>
   canonicalOrigin(origin).replace(
-    /^(https?:\/\/)(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?=:|$)/,
+    /^(https?:\/\/)(?:(?:[a-z0-9-]+\.)*localhost(?:\.localdomain)?|127(?:\.\d{1,3}){3}|\[::1\])(?=:|$)/,
     '$1loopback',
   );
 

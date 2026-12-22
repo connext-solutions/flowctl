@@ -234,7 +234,11 @@ describe('relay hosts that are refused or kept apart', () => {
 
 describe('readTokenEnv', () => {
   it.each([
-    ['a plain value', 'abc', 'abc'],
+    ['a plain value', 'abcdefghijklmnop', 'abcdefghijklmnop'],
+    ['a short value', 'abc', undefined],
+    ['a space', 'abcdefghijklmno p', undefined],
+    ['a combining mark', 'abcdefghijklmno\u0301', undefined],
+    ['a format char', 'abcdefghijklmno\u200b', undefined],
     ['an empty value', '', undefined],
     ['a CR', 'a\rb', undefined],
     ['a LF', 'a\nb', undefined],

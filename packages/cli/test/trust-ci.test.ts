@@ -129,12 +129,21 @@ describe('flowctl trust export --for-ci without a terminal', () => {
   });
 
   it('refuses without --for-ci and without a store', async () => {
-    expect(await run(['trust', 'export', bundleDir()])).toBe(3);
+    expect(await run(['trust', 'export', bundleDir()])).toBe(2);
     expect(err.join('')).toContain('--for-ci');
     err.length = 0;
     expect(
       await runCli(
-        ['trust', 'export', '--for-ci', bundleDir(), '--config', file],
+        [
+          'trust',
+          'export',
+          '--for-ci',
+          bundleDir(),
+          '--layout',
+          'signed',
+          '--config',
+          file,
+        ],
         {
           openStore: () => undefined,
           skipTtyCheck: true,

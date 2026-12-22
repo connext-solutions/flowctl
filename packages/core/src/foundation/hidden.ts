@@ -19,6 +19,12 @@ const HIDDEN = new RegExp(HIDDEN_PATTERN, 'u');
 export const hasHiddenChars = (text: string): boolean =>
   HIDDEN.test(text.replaceAll(' ', ''));
 
+/** `text` with every hidden character of {@link HIDDEN_PATTERN} written `\\u{XXXX}`, the rest unchanged. */
+export const escapeHidden = (text: string): string =>
+  text.replace(new RegExp(HIDDEN_PATTERN, 'gu'), (c) =>
+    c === ' ' ? c : escapeCodePoints(c),
+  );
+
 /** `text` with every code point written `\u{XXXX}`. */
 export const escapeCodePoints = (text: string): string =>
   [...text]

@@ -72,7 +72,7 @@ describe('effective tapflow: grants are tuples (ADR 0051)', () => {
         platform: 'ios',
       },
       flows: ['mobile/*.yaml'],
-      root,
+      root: realpathSync(root),
     });
   });
 

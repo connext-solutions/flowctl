@@ -46,6 +46,13 @@ const ARGV: Record<Guarded, string[]> = {
     'secret',
   ],
   'trust add project': ['trust', 'add', 'project'],
+  'trust revoke tapflow': [
+    'trust',
+    'revoke',
+    'tapflow',
+    'local',
+    'http://192.168.1.20:4000',
+  ],
   'trust add default-env': ['trust', 'add', 'default-env', 'local'],
   'trust add language': ['trust', 'add', 'language', 'vi'],
   'trust add locale': ['trust', 'add', 'locale', 'vi-VN'],

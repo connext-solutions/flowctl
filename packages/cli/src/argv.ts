@@ -135,6 +135,7 @@ export const ARITY: Record<Runnable, (n: number) => boolean> = {
   'trust add tapflow': (n) => n === 3,
   'trust add destructive': () => true,
   'trust revoke destructive': (n) => n === 1,
+  'trust revoke tapflow': (n) => n === 2,
 };
 
 /** True when `name` is a registered command the CLI runs (not `--help`, not an MCP tool). */

@@ -150,7 +150,7 @@ describe('tapflow narrowed block is frozen (ADR 0051)', () => {
       requireTrust(g, { projectDir: cfg2.root, flowsDir: cfg2.flowsPath }),
     );
     ok.cfg.root = '/elsewhere';
-    expect(resolveTapflow(ok.cfg, 'local').root).toBe(root);
+    expect(resolveTapflow(ok.cfg, 'local').root).toBe(realpathSync(root));
   });
 
   it('refuses a block that effectiveConfig did not narrow, however it is built', () => {

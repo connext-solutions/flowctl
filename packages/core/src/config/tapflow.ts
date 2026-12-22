@@ -263,6 +263,6 @@ export function resolveTapflow(
           },
         }),
     flows: [...(tf.flows ?? [])],
-    root: snap.root,
+    root: realpathSync(snap.root),
   };
 }

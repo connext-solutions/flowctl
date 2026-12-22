@@ -191,10 +191,21 @@ describe('tokenEnvState', () => {
   it('tells unset from invalid from set', () => {
     expect(tokenEnvState('T', {})).toEqual({ kind: 'unset' });
     expect(tokenEnvState('T', { T: '' })).toEqual({ kind: 'unset' });
-    expect(tokenEnvState('T', { T: 'a\nb' })).toEqual({ kind: 'invalid' });
-    expect(tokenEnvState('T', { T: 'abc' })).toEqual({
+    const long = 'abcdefghijklmnop';
+    const reason = (v: string): string | undefined => {
+      const s = tokenEnvState('T', { T: v });
+      return s.kind === 'invalid' ? s.reason : undefined;
+    };
+    expect(reason('abc')).toBe('too short');
+    expect(reason('a'.repeat(513))).toBe('too long');
+    expect(reason(`${long} x`)).toBe('contains whitespace');
+    expect(reason(`${long}\u00a0`)).toBe('contains whitespace');
+    expect(reason(`${long}\u0301`)).toBe('contains a combining mark');
+    expect(reason(`${long}\u0001`)).toBe('contains a control character');
+    expect(reason(`${long}\u200b`)).toBe('contains a format character');
+    expect(tokenEnvState('T', { T: long })).toEqual({
       kind: 'set',
-      value: 'abc',
+      value: long,
     });
   });
 });

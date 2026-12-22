@@ -4,6 +4,8 @@ import {
   displayText,
   loadOwnerKey,
   planTapflow,
+  planTapflowRevoke,
+  revokeTapflow,
   type TrustedTapflow,
   type TrustStore,
 } from '@flowctl/core';
@@ -74,6 +76,40 @@ export function trustAddTapflow(
     out(
       `allowed Tapflow in ${added.envName} at ${added.origin} with ${added.tokenEnv}\n`,
     );
+  } finally {
+    tty.close();
+  }
+}
+
+/**
+ * `flowctl trust revoke tapflow <env> <relay>`: opens the terminal first, shows the grants before and after, asks for
+ * the nonce, and signs the smaller section with the owner key. A repo that still names the relay then has Tapflow off
+ * in that env.
+ *
+ * @throws {TrustError} `tty_required` first; `trust_entry_invalid` (not a relay, no such grant, a ci store),
+ *   `confirmation_mismatch`, `key_unlock_failed`, `store_busy`; `trust_tampered`.
+ */
+export function trustRevokeTapflow(
+  store: TrustStore,
+  args: string[],
+  out: (s: string) => void,
+): void {
+  const [env = '', relay = ''] = args;
+  const tty = openTty();
+  try {
+    const { before, after } = planTapflowRevoke(store, { env, relay });
+    tty.write(
+      displayText(
+        `\nTapflow on this machine, now:\n${show(before)}after:\n${show(after)}REVOKE: every grant of env ${env} at the relay you named.\n`,
+      ),
+    );
+    confirmNonce(tty, `revoke Tapflow in ${env}`);
+    const key = loadOwnerKey(
+      defaultKeyDir(),
+      tty.ask('Owner-key passphrase: ', { echo: false }),
+    );
+    revokeTapflow(store, key, { env, relay }, after);
+    out(`revoked Tapflow in ${displayText(env)}\n`);
   } finally {
     tty.close();
   }

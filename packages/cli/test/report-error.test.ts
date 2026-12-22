@@ -48,15 +48,24 @@ describe('reportError', () => {
     expect(lines[1]?.startsWith('  ')).toBe(true);
   });
 
-  it('prints an unknown error as an internal error, exit 1, without a stack', () => {
+  it('prints an unknown error as an internal error, exit 2, bounded and without a stack', () => {
     const out: string[] = [];
     vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
       out.push(String(s));
       return true;
     });
-    expect(reportError(new Error('boom\u001b[2J'))).toBe(1);
-    expect(out.join('')).toBe('flowctl: internal error: boom\\u{001B}[2J\n');
-    expect(reportError('text')).toBeUndefined();
+    expect(reportError(new Error('boom\u001b[2J'))).toBe(2);
+    expect(out.join('')).toBe(
+      'flowctl: internal error: Error: boom\\u{001B}[2J\n',
+    );
+    out.length = 0;
+    expect(reportError('x'.repeat(5000))).toBe(2);
+    expect(out.join('').length).toBeLessThan(400);
+    out.length = 0;
+    expect(reportError({ secret: 1 })).toBe(2);
+    expect(out.join('')).toBe(
+      'flowctl: internal error: a thrown object value\n',
+    );
   });
 
   it.each(['\u2800', '\ufffc', 'a\u20e3', 'e\u0301\u0302\u0303'])(

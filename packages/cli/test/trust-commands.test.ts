@@ -106,8 +106,8 @@ describe('flowctl trust commands without a terminal', () => {
         'local',
       ]),
     ).toBe(2);
-    expect(await run(['trust', 'key', 'new', '--person', 'Alice'])).toBe(3);
-    expect(err.join('')).toContain('trust_entry_invalid');
+    expect(await run(['trust', 'key', 'new', '--person', 'Alice'])).toBe(2);
+    expect(await run(['trust', 'export', '/tmp/x'])).toBe(2);
   });
 
   it('asks for a terminal first, whatever the config path, for every interactive command', async () => {

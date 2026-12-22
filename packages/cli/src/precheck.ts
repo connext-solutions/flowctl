@@ -1,44 +1,43 @@
-import { ConfigError, TrustError } from '@flowctl/core';
+import { checkExportOptions, ConfigError, TrustError } from '@flowctl/core';
 import type { Runnable, Values } from './argv.js';
 import { keyCustody, keyRequest } from './trust-key-opts.js';
+import {
+  checkDestructiveOptions,
+  destructiveOptions,
+} from './trust-destructive-add.js';
 
-const DESTRUCTIVE_NEEDS =
-  'trust add destructive needs <flow> --env <env> --from-run <run id>, or --renew <id>... or --renew-env <env>';
+/** Runs `check`, and turns a `trust_entry_invalid` refusal of an option into a usage error (exit 2). */
+const asUsage = (check: () => void): void => {
+  try {
+    check();
+  } catch (e) {
+    if (e instanceof TrustError && e.kind === 'trust_entry_invalid')
+      throw new ConfigError(e.message);
+    throw e;
+  }
+};
 
 /**
- * Checks of a command's own arguments and options that need no config and no store. Each throws the same error the
- * command would, so a usage error stays a usage error (exit 2) and is reported before the terminal check.
+ * Checks of a command's own arguments and options that need no config, no store and no file. Each throws a usage error
+ * (exit 2), so a bad option stays a usage error whether or not a terminal is attached; they run before the terminal
+ * check.
  */
 const CHECKS: Partial<Record<Runnable, (args: string[], v: Values) => void>> = {
   'trust export': (_args, v) => {
     if (v['for-ci'] !== true)
-      throw new TrustError(
-        'trust_entry_invalid',
+      throw new ConfigError(
         'trust export needs --for-ci <dir>; it is the only export there is.',
       );
+    checkExportOptions({ layout: v.layout, expires: v.expires });
   },
-  'trust key new': (_args, v) => {
-    keyRequest(v);
-  },
-  'trust key add': (_args, v) => {
-    keyRequest(v);
-    keyCustody(v);
-  },
-  'trust add destructive': (args, v) => {
-    if (v.renew || v['renew-env'] !== undefined) {
-      if (
-        v.renew === (v['renew-env'] !== undefined) ||
-        (v.renew && args.length === 0) ||
-        (!v.renew && args.length > 0)
-      )
-        throw new ConfigError(
-          'trust add destructive takes --renew <id>... or --renew-env <env>, not both',
-        );
-      return;
-    }
-    if (args.length !== 1 || v.env === undefined || v['from-run'] === undefined)
-      throw new ConfigError(DESTRUCTIVE_NEEDS);
-  },
+  'trust key new': (_args, v) => asUsage(() => void keyRequest(v)),
+  'trust key add': (_args, v) =>
+    asUsage(() => {
+      keyRequest(v);
+      keyCustody(v);
+    }),
+  'trust add destructive': (args, v) =>
+    checkDestructiveOptions(args, destructiveOptions(v)),
 };
 
 /** Runs the pure checks of `name`, if it has any; call it before the terminal and the store are touched. */

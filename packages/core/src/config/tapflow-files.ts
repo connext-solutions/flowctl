@@ -8,7 +8,7 @@ import {
   statSync,
 } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { ConfigError } from '../foundation/index.js';
+import { ConfigError, escapeHidden } from '../foundation/index.js';
 import { globMatch } from './tapflow-glob.js';
 
 /** What `matchFlows` reads and returns before it gives up with a `ConfigError`. */
@@ -21,6 +21,8 @@ export interface FlowLimits {
   perDirectory: number;
   /** Files returned. */
   matches: number;
+  /** Calls of the glob matcher in all (names tested against wildcard segments). */
+  ops: number;
 }
 
 /** The limits `matchFlows` uses unless a test passes lower ones. */
@@ -28,7 +30,8 @@ export const FLOW_LIMITS: FlowLimits = {
   directories: 10_000,
   entries: 100_000,
   perDirectory: 10_000,
-  matches: 500,
+  matches: 200,
+  ops: 1_000_000,
 };
 
 const TOOL_DIRS: ReadonlySet<string> = new Set(['.tapflow', '.maestro']);
@@ -74,7 +77,7 @@ export function openContained(
     afterOpen?: () => void;
   },
 ): ContainedFile {
-  const shown = relative(o.root, path);
+  const shown = shownPath(o.root, path);
   const refused = (why: string): ConfigError =>
     new ConfigError(`${shown} ${why}; refused.`);
   if (typeof constants.O_NOFOLLOW !== 'number')
@@ -107,6 +110,17 @@ export function openContained(
   } catch (e) {
     closeSync(fd);
     throw e instanceof ConfigError ? e : refused('cannot be checked');
+  }
+}
+
+/** `path` relative to the real `root` (or to `root` as given), never absolute. */
+function shownPath(root: string, path: string): string {
+  const plain = relative(root, path);
+  if (!plain.startsWith('..')) return plain;
+  try {
+    return relative(realpathSync(root), path);
+  } catch {
+    return plain;
   }
 }
 
@@ -180,27 +194,33 @@ export function matchFlows(
     return out;
   };
   const files = new Map<string, string>();
-  const add = (file: string): boolean => {
+  const add = (file: string): 'ok' | 'dash' | 'skip' => {
     let real: string;
     let st;
     try {
       real = realpathSync(file);
       st = statSync(real);
     } catch {
-      return false;
+      return 'skip';
     }
+    if (st.nlink !== 1) return 'skip';
     const rel = relative(realRoot, real);
     if (!isUnder(realRoot, real) || hasDotSegment(rel, true))
       throw new ConfigError(`tapflow.flows match ${rel} is not allowed.`);
-    if (rel.split(sep).some((s) => s.startsWith('-'))) return false;
-    files.set(`${st.dev}:${st.ino}`, real);
+    if (rel.split(sep).some((s) => s.startsWith('-'))) return 'dash';
+    const key = `${st.dev}:${st.ino}`;
+    const known = files.get(key);
+    if (known === undefined || real < known) files.set(key, real);
     if (files.size > lim.matches)
       throw new ConfigError(
         `tapflow.flows matches more than ${lim.matches} files; narrow the globs.`,
       );
-    return true;
+    return 'ok';
   };
-  for (const g of globs) {
+  let ops = 0;
+  for (const g of [...new Set(globs)]) {
+    const shownGlob = escapeHidden(g);
+    let skippedDash = 0;
     const segs = g
       .normalize('NFC')
       .split('/')
@@ -221,18 +241,37 @@ export function matchFlows(
         return;
       }
       const wild = seg.includes('*');
+      const prefix = seg.slice(0, wild ? seg.indexOf('*') : seg.length);
+      const shortest = seg.length - (seg.split('*').length - 1);
       for (const e of entries) {
-        if (
-          wild ? e.key.startsWith('.') || !globMatch(seg, e.key) : e.key !== seg
-        )
-          continue;
-        if (last && e.file) hits += add(join(dir, e.name)) ? 1 : 0;
-        else if (!last && e.dir) walk(join(dir, e.name), i + 1);
+        if (wild) {
+          if (
+            e.key.startsWith('.') ||
+            e.key.length < shortest ||
+            !e.key.startsWith(prefix)
+          )
+            continue;
+          ops += 1;
+          if (ops > lim.ops)
+            throw new ConfigError(
+              'tapflow.flows needs too many comparisons; narrow the globs.',
+            );
+          if (!globMatch(seg, e.key)) continue;
+        } else if (e.key !== seg) continue;
+        if (last && e.file) {
+          const r = add(join(dir, e.name));
+          if (r === 'ok') hits += 1;
+          else if (r === 'dash') skippedDash += 1;
+        } else if (!last && e.dir) walk(join(dir, e.name), i + 1);
       }
     };
     walk(realRoot, 0);
     if (hits === 0)
-      throw new ConfigError(`tapflow.flows: "${g}" matches no file.`);
+      throw new ConfigError(
+        skippedDash > 0
+          ? `tapflow.flows: "${shownGlob}" matches only paths with a segment that starts with -, which are skipped.`
+          : `tapflow.flows: "${shownGlob}" matches no file.`,
+      );
   }
   return [...files.values()].sort();
 }

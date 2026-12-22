@@ -48,6 +48,8 @@ export const USAGE = `Usage:
   flowctl trust add tapflow <env> <relay> <TOKEN_ENV> [--config <path>]
                                          allow a Tapflow relay, its token variable and an env it may run in
                                          (interactive)
+  flowctl trust revoke tapflow <env> <relay> [--config <path>]
+                                         remove the Tapflow grants of an env at a relay (interactive)
   flowctl trust add project [<name>] [--config <path>]
                                          register this checkout (or record its identity) in the trust store (interactive)
   flowctl trust add destructive <flow> --env <env> --from-run <run id> [--days <n>] [--config <path>]

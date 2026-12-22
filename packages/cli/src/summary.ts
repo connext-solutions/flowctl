@@ -47,7 +47,7 @@ export const MAX_SHOWN = 300;
  * characters: anything that can move the cursor, hide text or reorder it on a terminal.
  */
 const UNSAFE = new RegExp(
-  '[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]',
+  '[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff\\u034f\\u115f\\u1160\\u2800\\u3164\\uffa0\\ufffc\\u{e0000}-\\u{e007f}\\u{e0100}-\\u{e01ef}]',
   'gu',
 );
 const STRICT = new RegExp(HIDDEN_PATTERN, 'gu');

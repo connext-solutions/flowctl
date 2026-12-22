@@ -12,15 +12,22 @@ export {
 } from './config.js';
 export {
   escapeCodePoints,
+  escapeHidden,
   HIDDEN_CLASS,
   HIDDEN_PATTERN,
+  isTokenEnvName,
+  type ParsedRelay,
+  parseRelay,
   readTokenEnv,
+  TOKEN_LENGTH,
   type TokenEnvState,
   tokenEnvState,
 } from './foundation/index.js';
 export {
   type EffectiveConfig,
   effectiveConfig,
+  FLOW_LIMITS,
+  type FlowLimits,
   matchFlows,
   openContained,
   type ContainedFile,
@@ -28,6 +35,12 @@ export {
   type ResolvedTapflow,
   type Tapflow,
 } from './config/index.js';
+export { checkExportOptions } from './trust/ci/plan.js';
+export {
+  planTapflowRevoke,
+  revokeTapflow,
+  type TapflowRevocation,
+} from './trust/tapflow-revoke.js';
 export {
   FlowError,
   findFlows,

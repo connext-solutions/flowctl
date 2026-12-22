@@ -64,8 +64,10 @@ never released in an earlier shape, so no migration exists and an older pre-rele
    may be granted to several relays, among which the repo picks; an env is usable only with its own grants. The section
    is optional, so the store version stays `1`; rotation re-signs it and `trust export --for-ci` copies it. It is granted
    with `flowctl trust add tapflow <env> <relay> <TOKEN_ENV>`, interactive like `trust add system1`: every command marked
-   `interactive` in `COMMANDS` (all `trust add *`, `trust key *`, `trust hook`, `trust revoke destructive`, `trust export`,
-   `trust init`) checks its own arguments (usage errors stay exit 2), then requires a terminal, and only then reads
+   `interactive` in `COMMANDS` (all `trust add *`, `trust key *`, `trust hook`, `trust revoke *`, `trust export`,
+   `trust init`) first runs the pure option checks that need no config, store or file (`precheck.ts`: the
+   `trust add destructive` modes, `trust key new|add` options, `trust export` `--for-ci`, layout and expiry; each a
+   usage error, exit 2, with or without a terminal), then requires a terminal, and only then reads
    the config or the store, so a piped caller learns nothing about the store. The owner is shown the grant as
    canonical data (never the text as typed), the owner is shown the whole plan, and nothing is written if the store changed
    while they confirmed (`addTapflow` requires the plan that was shown).
@@ -85,8 +87,10 @@ never released in an earlier shape, so no migration exists and an older pre-rele
      without the plan the owner was shown.
    - The relay origin also differs from every visit and call origin of every trusted env, and `trust add origin` and
      `trust add env` refuse an origin that equals a grant. Origins compare by a key that writes every loopback host
-     (`localhost`, `localhost.`, `127.0.0.0/8`, `[::1]`) as one; the port still counts and `ws`/`http`, `wss`/`https`
-     are one scheme each. Not checked: the relay against profile `loginOrigins` and the System 1 host (known gap).
+     (`localhost`, `localhost.`, `*.localhost`, `localhost.localdomain`, `127.0.0.0/8`, `[::1]`) as one (a DNS name that
+     resolves to loopback and the machine's own LAN address are not collapsed); the port still counts and `ws`/`http`, `wss`/`https`
+     are one scheme each. The relay is also refused when it is a System 1 host or a profile `loginOrigins` entry of the store. `flowctl trust
+     revoke tapflow <env> <relay>` removes the grants of an env at a relay.
    - The confirmation screen and the nonce prompt show only the canonical grant (env, origin, token variable), never
      the text as typed.
 4. **Narrowing.** The repo can only choose among the grants. `effectiveConfig` turns Tapflow off, with a reason on
@@ -103,8 +107,9 @@ never released in an earlier shape, so no migration exists and an older pre-rele
 6. **No `target.scope`.** Other origins a run reaches are intersected with the repo's `target.scope` (ADR 0024 section 3).
    Tapflow honours only the owner's grant: the relay is not a page origin of the env, and a scope list would add a
    second way to say the same thing. Revisit if scope grows beyond page origins.
-The runner MUST use the helpers core ships for decisions 7 to 10: `tokenEnvState`, `readTokenEnv`, `openContained` and
-`matchFlows`; none of them is called by code yet.
+Core ships the helpers for decisions 7 to 10: `tokenEnvState`, `readTokenEnv`, `openContained` and `matchFlows`. The
+CLI uses them for what it reads itself (the token, the build file, the flow list); the Tapflow package re-confines every
+path it is given and does not rely on them. None of them is called by code yet.
 
 7. **Verdict (runner).** The status comes from the exit code and the JUnit file and from nothing else. Exit `0` with a
    readable JUnit that holds at least one testcase and no failure or error element is `passed`. Exit `0` with a
@@ -114,25 +119,30 @@ The runner MUST use the helpers core ships for decisions 7 to 10: `tokenEnvState
 8. **Process rules (runner).** Start `tapflow` with `spawn` and an argv array, never a shell. Do not use `--`: Tapflow's
    CLI parser (`cac`) does not treat arguments after `--` as positional. Build the child's environment from an
    allowlist the caller writes, never from a copy of `process.env`. Read the token only where it is used, with
-   `readTokenEnv(name, process.env)` from core, or `tokenEnvState` to tell an unset variable from one with a control
-   character (an own-property check that also returns nothing for a value with a
+   `readTokenEnv(name, process.env)` from core, or `tokenEnvState` to tell an unset variable from an unusable one (it returns a reason such as `too short` or
+   `contains whitespace`, with the rules of the Tapflow package's `isUsableToken`: 16 to 512 characters, no white space,
+   separator, combining mark, control or format character) (an own-property check that also returns nothing for a value with a
    control character, so a CR or LF cannot reach a header or handshake); never put it in argv, a log, a result or
    evidence, and redact it from the child's stdout, stderr and the JUnit file before they are stored. Use only the
    canonical `relayUrl` that `resolveTapflow` returns.
 9. **File rules (runner).** The schema's checks are necessary but not sufficient.
    - `build.path` is the real path of the file if it exists, otherwise a lexically contained path under the real config
-     directory. `resolveTapflow` refuses a link that leaves the directory or reaches a dot-leading segment. The runner
-     MUST then open the file with `openContained` (core): `O_NOFOLLOW` (refused where the system has none),
+     directory. `resolveTapflow` refuses a link that leaves the directory or reaches a dot-leading segment. The CLI
+     then opens the file with `openContained` (core): `O_NOFOLLOW` (refused where the system has none),
      `O_NONBLOCK`, `fstat` on the descriptor (a regular file, `nlink` of 1, a size cap), and a realpath of the path
      that is still inside the directory, has no dot-leading segment and names the same device and inode. Every
      file-system failure is a `ConfigError` with a path relative to the config directory.
-   - `flows` come back as written. The runner MUST expand them with `matchFlows` (core): a segment-wise matcher that
+   - `flows` come back as written. The CLI expands them with `matchFlows` (core): a segment-wise matcher that
      reads each directory once (`opendir`, entry and directory budgets: 100 000 entries, 10 000 directories, 10 000
-     entries per directory, 500 files, each a typed `ConfigError`), never follows or matches a symbolic link, never
+     entries per directory, 200 files, the same bound as the package's `runFlows`, and 1 000 000 glob comparisons, each a typed `ConfigError`; all
+     configurable), never follows or matches a symbolic link, never
      lets a wildcard match a dot-leading name, compares names in NFC (a decomposed name on disk matches the composed
      glob) but returns the real on-disk path, accepts only `.yaml` or `.yml` files, counts a file once by device and
      inode, and **skips** a match with any path segment starting with `-`. A glob that matches nothing is a
-     `ConfigError` naming the glob; when `flows` is absent the caller decides. The matcher uses no regular
+     `ConfigError` naming the glob; when `flows` is absent the CLI reports "no flows configured".
+   - The package's `runFlows` takes `flowsRoot` = the real config root (`resolveTapflow().root`, a real path) and the
+     absolute real paths `matchFlows` returns. The package refuses `.git` path components but allows `.tapflow` and
+     `.maestro`. `reportDir` is a fresh empty directory per run that the CLI creates with `mkdtemp`. The matcher uses no regular
      expression built from config text (`*` is a linear two-pointer match). It returns absolute real paths, so no
      argv element starts with `-`; the runner still refuses any argv element that does.
 10. **Network rules (runner).** Any `fetch` or HTTP call to the relay uses `redirect: 'error'` and never follows a

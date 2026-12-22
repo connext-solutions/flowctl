@@ -141,6 +141,33 @@ export function askDraft(tty: Tty, d: Draft): Draft {
 }
 
 /**
+ * Checks the options and arguments of `trust add destructive` that need no config and no store: one mode (a flow with
+ * `--env` and `--from-run`, or `--renew <id>...`, or `--renew-env <env>`), never both renew modes.
+ *
+ * @throws {ConfigError} (a usage error, exit 2) when they do not name one mode.
+ */
+export function checkDestructiveOptions(
+  args: string[],
+  o: DestructiveOptions,
+): void {
+  if (o.renew || o.renewEnv !== undefined) {
+    if (
+      o.renew === (o.renewEnv !== undefined) ||
+      (o.renew && args.length === 0) ||
+      (!o.renew && args.length > 0)
+    )
+      throw new ConfigError(
+        'trust add destructive takes --renew <id>... or --renew-env <env>, not both',
+      );
+    return;
+  }
+  if (args.length !== 1 || o.env === undefined || o.fromRun === undefined)
+    throw new ConfigError(
+      'trust add destructive needs <flow> --env <env> --from-run <run id>, or --renew <id>... or --renew-env <env>',
+    );
+}
+
+/**
  * `flowctl trust add destructive <flow> --env <env> --from-run <run id>` (ADR 0024 section 5 and the amendment
  * 2026-11-13): shows the env, the flow and every file its confirmation digest binds, the effective vars and the writes
  * of a recorded local run (paged, invisible characters escaped), asks the owner the attestations no recording holds
@@ -161,18 +188,12 @@ export function trustAddDestructive(
   o: DestructiveOptions,
   out: (s: string) => void,
 ): void {
+  checkDestructiveOptions(args, o);
   if (o.renew || o.renewEnv !== undefined)
     return renew(cfg, store, args, o, out);
   const [flow] = args;
-  if (
-    args.length !== 1 ||
-    flow === undefined ||
-    o.env === undefined ||
-    o.fromRun === undefined
-  )
-    throw new ConfigError(
-      'trust add destructive needs <flow> --env <env> --from-run <run id>, or --renew <id>... or --renew-env <env>',
-    );
+  if (flow === undefined || o.env === undefined || o.fromRun === undefined)
+    return;
   const p = planDestructive(cfg, store, {
     flow,
     env: o.env,
@@ -230,14 +251,6 @@ function renew(
   o: DestructiveOptions,
   out: (s: string) => void,
 ): void {
-  if (
-    o.renew === (o.renewEnv !== undefined) ||
-    (o.renew && ids.length === 0) ||
-    (!o.renew && ids.length > 0)
-  )
-    throw new ConfigError(
-      'trust add destructive takes --renew <id>... or --renew-env <env>, not both',
-    );
   const renewals = planRenew(cfg, store, {
     ids,
     env: o.renewEnv,

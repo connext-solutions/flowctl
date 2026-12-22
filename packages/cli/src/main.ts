@@ -28,7 +28,7 @@ import { waitForLogin } from './login-wait.js';
 import { observeCmd } from './observe-cmd.js';
 import { replayCmd } from './replay-cmd.js';
 import { reconcileCmd } from './reconcile-cmd.js';
-import { formatCleanup, terminalSafe } from './summary.js';
+import { formatCleanup } from './summary.js';
 import {
   trustAddEnv,
   trustAddProfile,
@@ -45,7 +45,7 @@ import {
   trustAddDestructive,
 } from './trust-destructive-add.js';
 import { trustAddSystem1 } from './trust-system1.js';
-import { trustAddTapflow } from './trust-tapflow.js';
+import { trustAddTapflow, trustRevokeTapflow } from './trust-tapflow.js';
 import { trustRotateOwner } from './trust-key.js';
 import { trustKeyAdd } from './trust-key-add.js';
 import { trustKeyNew } from './trust-key-new.js';
@@ -121,7 +121,7 @@ const HANDLERS: Record<
     replayCmd(cfg, args, values, trusted?.store, write),
   login: async ({ cfg, args, values }) => {
     const path = await login(cfg, {
-      warn: (m) => process.stderr.write(`flowctl: ${terminalSafe(m)}\n`),
+      warn: (m) => process.stderr.write(`flowctl: ${terminalSafeLines(m)}\n`),
       profile: args[0] ?? '',
       env: values.env,
       waitForUser: waitForLogin,
@@ -213,6 +213,10 @@ const HANDLERS: Record<
     trustAddDestructive(c.cfg, trustedOf(c).store, c.args, o, write);
     return 0;
   },
+  'trust revoke tapflow': (c) => {
+    trustRevokeTapflow(trustedOf(c).store, c.args, write);
+    return 0;
+  },
   'trust revoke destructive': (c) => {
     trustRevokeDestructive(c.cfg, trustedOf(c).store, c.args[0] ?? '', write);
     return 0;
@@ -285,8 +289,6 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     }
     return await HANDLERS[name]({ cfg, args, values, trusted, store });
   } catch (e) {
-    const code = reportError(e);
-    if (code !== undefined) return code;
-    throw e;
+    return reportError(e);
   }
 }

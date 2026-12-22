@@ -1,5 +1,4 @@
 import {
-  canonicalOrigin,
   originKey,
   isPrivateHost,
   isTokenEnvName,
@@ -122,6 +121,19 @@ export function checkTapflowRelay(
     )
       return `${relay.origin} is a visit or call origin of the env "${name}"; a relay is a separate service.`;
   }
+  const s1 = trustedSystem1(store);
+  const hostPort = (h: string): string => {
+    const r = originKey(`http://${h}`).replace(/^https?:\/\//, '');
+    return /:\d+$/.test(r) ? r : `${r}:80`;
+  };
+  const relayHost = hostPort(
+    `${relay.hostname}:${new URL(relay.origin).port || (relay.secure ? '443' : '80')}`,
+  );
+  if (s1?.allowedHosts.some((h) => hostPort(h) === relayHost) === true)
+    return `${relay.origin} is a System 1 host in this store; a relay is a separate service.`;
+  for (const p of Object.values(store.data.profiles))
+    if (p.loginOrigins.some((o) => originKey(o) === originKey(relay.origin)))
+      return `${relay.origin} is a profile login origin in this store; a relay is a separate service.`;
   return undefined;
 }
 
