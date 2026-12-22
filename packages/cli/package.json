@@ -22,7 +22,8 @@
     }
   },
   "dependencies": {
-    "@flowctl/core": "workspace:*"
+    "@flowctl/core": "workspace:*",
+    "@flowctl/tapflow": "workspace:*"
   },
   "devDependencies": {
     "@flowctl/fixture-app": "workspace:*",

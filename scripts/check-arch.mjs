@@ -58,7 +58,7 @@ const SCOPES = ['@flowctl/', '@acme/'];
 /** Package directory → package directories its `src/` may import. */
 const PACKAGE_DEPS = {
   core: [],
-  cli: ['core'],
+  cli: ['core', 'tapflow'],
   mcp: ['core'],
   tapflow: [],
   'fixture-app': [],

@@ -8,6 +8,7 @@
 export const ENV_BASELINE = [
   { file: 'packages/core/src/flow/schema.ts', construct: 'schema key env', count: 1, why: 'input source `{ env: NAME }`' },
   { file: 'packages/core/src/flow/templates.ts', construct: 'process.env', count: 1, why: 'default value of the `env` parameter of resolveInputs; the `src.env` input read there is not detected' },
+  { file: 'packages/cli/src/index.ts', construct: 'process.env', count: 1, why: 'main() hands the process environment to the CLI once (CliDeps.env); only `mobile upload` and `mobile run` read it, and only the token variable the owner granted in the trust store (ADR 0051 decision 8) plus the names the Tapflow package lets a child inherit (CHILD_ENV_ALLOW)' },
   { file: 'packages/core/src/run/hooks.ts', construct: 'process.env', count: 1, why: 'the parent environment is handed to buildHookEnv, which reads only the names ADR 0021 Amendment 2026-11-02 s.9-10 allow (locales, TZ, TERM, consented and pinned names)' },
   { file: 'packages/core/src/run/prepare.ts', construct: "'env' in", count: 1, why: 'picks `{ env }` inputs as secret' },
   { file: 'packages/core/src/system1/client.ts', construct: 'process.env', count: 1, why: 'System 1 API key lookup default' },
