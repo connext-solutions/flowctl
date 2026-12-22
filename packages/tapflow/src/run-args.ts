@@ -41,7 +41,13 @@ export function outcomeOfExit(code: number | null): RunOutcome {
   return 'error';
 }
 
-/** Builds the argument vector of `tapflow flow run`; the token is never part of it. */
+/**
+ * Builds the argument vector of `tapflow flow run`; the token is never part of it.
+ *
+ * @remarks Options use the `--name=value` form and the flow files come last as plain positionals. There is no
+ * bare `--`: Tapflow's parser (cac) would not treat what follows it as flow files. Option injection is
+ * prevented by `assertOptions`, which rejects any flow path that starts with `-`.
+ */
 export function buildArgs(options: RunOptions, relayWs: string): string[] {
   const args = [
     'flow',
@@ -54,7 +60,7 @@ export function buildArgs(options: RunOptions, relayWs: string): string[] {
   if (options.artifactsDir !== undefined)
     args.push(`--artifacts=${options.artifactsDir}`);
   if (options.record === false) args.push('--no-record');
-  args.push('--', ...options.flows);
+  args.push(...options.flows);
   return args;
 }
 

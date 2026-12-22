@@ -100,11 +100,18 @@ describe('buildArgs', () => {
       '--junit=out/junit.xml',
       '--artifacts=.tapflow/art',
       '--no-record',
-      '--',
       'flows/login.yaml',
       'flows/pay.yaml',
     ]);
     expect(args.join(' ')).not.toContain(TOKEN);
+  });
+
+  it('has no bare -- and ends with the flows as plain positionals', () => {
+    const args = buildArgs(base, 'ws://relay.lan:8080');
+    expect(args).not.toContain('--');
+    expect(args.slice(-base.flows.length)).toEqual(base.flows);
+    for (const flow of args.slice(-base.flows.length))
+      expect(flow.startsWith('-')).toBe(false);
   });
 });
 

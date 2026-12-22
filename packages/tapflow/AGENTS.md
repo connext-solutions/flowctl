@@ -13,6 +13,8 @@ flowctl can test mobile apps: upload a build, run Tapflow flow files headless, r
   it everywhere text from the network or the child is kept.
 - **No environment reads.** `src/` never touches `process.env` (the env-input gate would fail): the caller
   passes the base `env` for the child.
+- **Argv shape.** Options as `--name=value`, flow files last as plain positionals, no bare `--` (Tapflow's
+  parser, cac, would not read flows after it). `assertOptions` rejects flow paths starting with `-`.
 - **No shell, own process group.** `tapflow` is spawned with `shell: false`, `detached: true`; timeout and
   abort kill the group (SIGTERM, then SIGKILL after `killGraceMs`). Timeouts use `AbortSignal.timeout`, not
   timers, so the sleep gate stays untouched.
