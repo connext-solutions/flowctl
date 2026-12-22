@@ -45,7 +45,11 @@ import {
   trustAddDestructive,
 } from './trust-destructive-add.js';
 import { trustAddSystem1 } from './trust-system1.js';
-import { trustAddTapflow, trustRevokeTapflow } from './trust-tapflow.js';
+import {
+  revokeTapflowNoConfig,
+  trustAddTapflow,
+  trustRevokeTapflow,
+} from './trust-tapflow.js';
 import { trustRotateOwner } from './trust-key.js';
 import { trustKeyAdd } from './trust-key-add.js';
 import { trustKeyNew } from './trust-key-new.js';
@@ -214,7 +218,7 @@ const HANDLERS: Record<
     return 0;
   },
   'trust revoke tapflow': (c) => {
-    trustRevokeTapflow(trustedOf(c).store, c.args, write);
+    trustRevokeTapflow(storeOf(c), c.args, write);
     return 0;
   },
   'trust revoke destructive': (c) => {
@@ -268,6 +272,8 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     const command: { guarded: boolean; storeOnly?: true; interactive?: true } =
       COMMANDS[name];
     if (command.interactive === true && deps.skipTtyCheck !== true) assertTty();
+    if (name === 'trust revoke tapflow')
+      return revokeTapflowNoConfig(args, values['ci-pin'], deps, write);
     let cfg = loadConfig(values.config);
     const opened = command.guarded ? openFor(name, deps) : undefined;
     let store: TrustStore | undefined;

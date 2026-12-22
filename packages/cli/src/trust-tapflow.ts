@@ -7,8 +7,10 @@ import {
   planTapflowRevoke,
   revokeTapflow,
   type TrustedTapflow,
+  requireStore,
   type TrustStore,
 } from '@flowctl/core';
+import { openFor } from './open-store.js';
 import { confirmNonce, openTty } from './trust-tty.js';
 
 const show = (s: TrustedTapflow | undefined): string =>
@@ -108,9 +110,28 @@ export function trustRevokeTapflow(
       defaultKeyDir(),
       tty.ask('Owner-key passphrase: ', { echo: false }),
     );
-    revokeTapflow(store, key, { env, relay }, after);
+    revokeTapflow(store, key, { env, relay }, { before, after });
     out(`revoked Tapflow in ${displayText(env)}\n`);
   } finally {
     tty.close();
   }
+}
+
+/**
+ * Runs `trust revoke tapflow` without reading `flowctl.config.yaml`: the command works on the store alone, so a broken
+ * or missing repo config can never block a revocation.
+ */
+export function revokeTapflowNoConfig(
+  args: string[],
+  ciPin: string | undefined,
+  deps: { openStore: () => TrustStore | undefined },
+  out: (s: string) => void,
+): number {
+  const opened = openFor('trust revoke tapflow', deps);
+  trustRevokeTapflow(
+    requireStore(typeof opened === 'symbol' ? undefined : opened, ciPin),
+    args,
+    out,
+  );
+  return 0;
 }

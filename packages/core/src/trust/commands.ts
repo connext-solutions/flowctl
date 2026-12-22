@@ -55,7 +55,7 @@ export const COMMANDS = {
   'trust key revoke': { guarded: true, storeOnly: true, interactive: true },
   'trust add destructive': { guarded: true, interactive: true },
   'trust revoke destructive': { guarded: true, interactive: true },
-  'trust revoke tapflow': { guarded: true, interactive: true },
+  'trust revoke tapflow': { guarded: true, storeOnly: true, interactive: true },
   'mcp flow_run': { guarded: true },
   'mcp flow_step': { guarded: true },
   'mcp flow_wait': { guarded: true },

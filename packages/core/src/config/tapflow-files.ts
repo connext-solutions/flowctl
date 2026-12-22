@@ -21,7 +21,7 @@ export interface FlowLimits {
   perDirectory: number;
   /** Files returned. */
   matches: number;
-  /** Calls of the glob matcher in all (names tested against wildcard segments). */
+  /** Work of the glob matcher in all: each comparison costs (glob segment length x name length) units. */
   ops: number;
 }
 
@@ -31,7 +31,7 @@ export const FLOW_LIMITS: FlowLimits = {
   entries: 100_000,
   perDirectory: 10_000,
   matches: 200,
-  ops: 1_000_000,
+  ops: 300_000_000,
 };
 
 const TOOL_DIRS: ReadonlySet<string> = new Set(['.tapflow', '.maestro']);
@@ -194,7 +194,7 @@ export function matchFlows(
     return out;
   };
   const files = new Map<string, string>();
-  const add = (file: string): 'ok' | 'dash' | 'skip' => {
+  const add = (file: string): 'ok' | 'dash' | 'link' | 'skip' => {
     let real: string;
     let st;
     try {
@@ -203,7 +203,7 @@ export function matchFlows(
     } catch {
       return 'skip';
     }
-    if (st.nlink !== 1) return 'skip';
+    if (st.nlink !== 1) return 'link';
     const rel = relative(realRoot, real);
     if (!isUnder(realRoot, real) || hasDotSegment(rel, true))
       throw new ConfigError(`tapflow.flows match ${rel} is not allowed.`);
@@ -221,6 +221,7 @@ export function matchFlows(
   for (const g of [...new Set(globs)]) {
     const shownGlob = escapeHidden(g);
     let skippedDash = 0;
+    let skippedLink = 0;
     const segs = g
       .normalize('NFC')
       .split('/')
@@ -251,10 +252,10 @@ export function matchFlows(
             !e.key.startsWith(prefix)
           )
             continue;
-          ops += 1;
+          ops += Math.max(1, seg.length * e.key.length);
           if (ops > lim.ops)
             throw new ConfigError(
-              'tapflow.flows needs too many comparisons; narrow the globs.',
+              'tapflow.flows needs too much matching work; narrow the globs.',
             );
           if (!globMatch(seg, e.key)) continue;
         } else if (e.key !== seg) continue;
@@ -262,6 +263,7 @@ export function matchFlows(
           const r = add(join(dir, e.name));
           if (r === 'ok') hits += 1;
           else if (r === 'dash') skippedDash += 1;
+          else if (r === 'link') skippedLink += 1;
         } else if (!last && e.dir) walk(join(dir, e.name), i + 1);
       }
     };
@@ -270,7 +272,9 @@ export function matchFlows(
       throw new ConfigError(
         skippedDash > 0
           ? `tapflow.flows: "${shownGlob}" matches only paths with a segment that starts with -, which are skipped.`
-          : `tapflow.flows: "${shownGlob}" matches no file.`,
+          : skippedLink > 0
+            ? `tapflow.flows: "${shownGlob}" only matches hard-linked files, which are refused.`
+            : `tapflow.flows: "${shownGlob}" matches no file.`,
       );
   }
   return [...files.values()].sort();

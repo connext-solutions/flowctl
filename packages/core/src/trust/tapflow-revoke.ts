@@ -52,7 +52,9 @@ export function planTapflowRevoke(
  * Removes the grants of `rev` (`flowctl trust revoke tapflow`), signed with the owner key. A repo that still names the
  * relay then has Tapflow turned off in that env.
  *
- * @param expected the section the owner was shown; when the plan made now differs, nothing is written.
+ * @param expected what the owner was shown: the plan of {@link planTapflowRevoke} (`before` and `after`, both bound, so
+ *   a grant added while the owner confirmed makes the call refuse), or only the `after` section (then only it is bound).
+ *   When the plan made now differs, nothing is written.
  * @throws {TrustError} every refusal of {@link planTapflowRevoke}; `trust_entry_invalid` for a stale or missing
  *   `expected`; `store_busy`; `trust_tampered` when the key is not the pinned owner key.
  */
@@ -60,14 +62,18 @@ export function revokeTapflow(
   store: TrustStore,
   key: OwnerKey,
   rev: TapflowRevocation,
-  expected: TrustedTapflow,
+  expected: TrustedTapflow | { before: TrustedTapflow; after: TrustedTapflow },
 ): void {
   if (expected === undefined)
     throw invalid('revokeTapflow needs the plan the owner was shown.');
   const fresh = TrustStore.open(store.dir);
   assertCanWrite(fresh, key);
-  const { after } = planTapflowRevoke(fresh, rev);
-  if (JSON.stringify(expected) !== JSON.stringify(after))
+  const { before, after } = planTapflowRevoke(fresh, rev);
+  const shown = 'before' in expected ? expected : { before, after: expected };
+  if (
+    JSON.stringify(shown.after) !== JSON.stringify(after) ||
+    JSON.stringify(shown.before) !== JSON.stringify(before)
+  )
     throw invalid(
       'The trust store changed while you were confirming; nothing was written. Run the command again.',
     );

@@ -177,10 +177,19 @@ export interface ResolvedTapflow {
  *
  * @throws {ConfigError} for each refusal.
  */
+/** The real path of the config directory, or a `ConfigError` with a bounded message when it cannot be read. */
+function realRootOf(root: string): string {
+  try {
+    return realpathSync(root);
+  } catch {
+    throw new ConfigError('tapflow: the config directory cannot be read.');
+  }
+}
+
 function containedFile(root: string, path: string, key: string): string {
   const refused = (why: string): ConfigError =>
     new ConfigError(`${key} ${path} ${why}; refused.`);
-  const realRoot = realpathSync(root);
+  const realRoot = realRootOf(root);
   const parts = path.split('/').filter((p) => p !== '');
   let cur = realRoot;
   for (const [i, seg] of parts.entries()) {
@@ -263,6 +272,6 @@ export function resolveTapflow(
           },
         }),
     flows: [...(tf.flows ?? [])],
-    root: realpathSync(snap.root),
+    root: realRootOf(snap.root),
   };
 }

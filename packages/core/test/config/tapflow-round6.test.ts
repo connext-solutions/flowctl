@@ -1,14 +1,28 @@
-import { linkSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, matchFlows } from '../../src/index.js';
+import {
+  ConfigError,
+  effectiveConfig,
+  matchFlows,
+  parseConfig,
+  resolveTapflow,
+  tokenEnvState,
+} from '../../src/index.js';
+import { requireTrust } from '../../src/trust/index.js';
 import { originKey } from '../../src/foundation/index.js';
 import { addSystem1 } from '../../src/trust/index.js';
 import { planTapflowRevoke, revokeTapflow } from '../../src/index.js';
 import { TrustStore } from '../../src/trust/index.js';
 import { editStore, testOwnerKey } from '../trust-fixture.js';
-import { grant, plan, setup } from './tapflow-fixture.js';
+import { grant, plan, repo, setup, TF } from './tapflow-fixture.js';
 
 const tmp = (): string => mkdtempSync(join(tmpdir(), 'flowctl-r6-'));
 const touch = (root: string, rel: string): void => {
@@ -29,7 +43,7 @@ describe('matchFlows budgets and messages (A1-A3)', () => {
     const root = tmp();
     for (let i = 0; i < 50; i++) touch(root, `f/a${i}.txt`);
     expect(() => matchFlows(root, ['f/a*.yaml'], { ops: 10 })).toThrow(
-      /too many comparisons/,
+      /too much matching work/,
     );
     const many = tmp();
     for (let i = 0; i < 3000; i++) touch(many, `f/${'a'.repeat(60)}${i}.yaml`);
@@ -43,7 +57,7 @@ describe('matchFlows budgets and messages (A1-A3)', () => {
     const root = tmp();
     for (let i = 0; i < 50; i++) touch(root, `f/b${i}.yaml`);
     touch(root, 'f/a1.yaml');
-    expect(matchFlows(root, ['f/a*.yaml'], { ops: 1 }).length).toBe(1);
+    expect(matchFlows(root, ['f/a*.yaml'], { ops: 100 }).length).toBe(1);
   });
 
   it('escapes hidden characters of the glob in its messages', () => {
@@ -155,5 +169,90 @@ describe('trust revoke tapflow (B5)', () => {
       revokeTapflow(g, testOwnerKey(), rev, undefined as never),
     ).toThrow(/plan/);
     expect(ConfigError).toBeDefined();
+  });
+});
+
+describe('round 7 (R1, R2, R6, R7, R8)', () => {
+  it('charges the budget by work, not by call', () => {
+    const root = tmp();
+    for (let i = 0; i < 20; i++) touch(root, `f/a${'a'.repeat(200)}${i}.yaml`);
+    expect(() => matchFlows(root, ['f/a*a*a*a*b.yaml'], { ops: 5000 })).toThrow(
+      /too much matching work/,
+    );
+  });
+
+  it('refuses a revoke when a grant of the same env and relay appeared while confirming', () => {
+    const { s } = setup();
+    const g = grant(s, 'local');
+    const rev = { env: 'local', relay: 'http://192.168.1.20:4000' };
+    const plan1 = planTapflowRevoke(g, rev);
+    grant(
+      TrustStore.open(s.dir),
+      'local',
+      'http://192.168.1.20:4000',
+      'TAPFLOW_OTHER',
+    );
+    expect(() =>
+      revokeTapflow(TrustStore.open(s.dir), testOwnerKey(), rev, plan1),
+    ).toThrow(/changed while you were confirming/);
+    const fresh = planTapflowRevoke(TrustStore.open(s.dir), rev);
+    revokeTapflow(TrustStore.open(s.dir), testOwnerKey(), rev, fresh);
+    expect(TrustStore.open(s.dir).data.tapflow?.grants).toEqual([]);
+  });
+
+  it('says so when only hard-linked files match', () => {
+    const root = tmp();
+    touch(root, 'a.yaml');
+    linkSync(join(root, 'a.yaml'), join(root, 'b.yaml'));
+    expect(msg(() => matchFlows(root, ['*.yaml']))).toContain(
+      'only matches hard-linked files, which are refused',
+    );
+  });
+
+  it('turns an unreadable config directory into a bounded ConfigError', () => {
+    const { s, root } = setup();
+    const g = grant(s, 'local');
+    const cfg = parseConfig(repo(TF), root);
+    const out = effectiveConfig(
+      cfg,
+      requireTrust(g, { projectDir: cfg.root, flowsDir: cfg.flowsPath }),
+    );
+    rmSync(root, { recursive: true });
+    const m = msg(() => resolveTapflow(out.cfg, 'local'));
+    expect(m).toBe('tapflow: the config directory cannot be read.');
+  });
+
+  it('guards the root when the block has no build file', () => {
+    const { s, root } = setup();
+    const g = grant(s, 'local');
+    const { build: _build, ...noBuild } = TF;
+    const cfg = parseConfig(repo(noBuild), root);
+    const out = effectiveConfig(
+      cfg,
+      requireTrust(g, { projectDir: cfg.root, flowsDir: cfg.flowsPath }),
+    );
+    rmSync(root, { recursive: true });
+    expect(msg(() => resolveTapflow(out.cfg, 'local'))).toBe(
+      'tapflow: the config directory cannot be read.',
+    );
+  });
+
+  it('reads profiles through the signed accessor', () => {
+    const { s } = setup();
+    editStore(s.dir, (d) => ({
+      ...d,
+      profiles: { admin: { loginOrigins: [], envVars: [] } },
+    }));
+    expect(plan(TrustStore.open(s.dir), {}).message).toContain('not signed');
+  });
+
+  it('counts the token length in UTF-16 units, like the package', () => {
+    const t = '😀'.repeat(8);
+    expect(t.length).toBe(16);
+    expect(tokenEnvState('T', { T: t }).kind).toBe('set');
+    expect(tokenEnvState('T', { T: '😀'.repeat(7) }).kind).toBe('invalid');
+    expect(tokenEnvState('T', { T: 'a'.repeat(512) }).kind).toBe('set');
+    expect(tokenEnvState('T', { T: 'a'.repeat(513) }).kind).toBe('invalid');
+    expect(tokenEnvState('T', { T: '😀'.repeat(300) }).kind).toBe('invalid');
   });
 });
