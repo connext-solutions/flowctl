@@ -64,6 +64,18 @@ describe('flowctl trust commands without a terminal', () => {
     },
   );
 
+  it('prints a trust refusal with control characters escaped', async () => {
+    const relay = 'http://h\u001b[31m\u0007\nflowctl: forged';
+    expect(
+      await run(['trust', 'add', 'tapflow', 'local', relay, 'TOKEN']),
+    ).toBe(3);
+    const text = err.join('');
+    expect(text).not.toContain('\u001b');
+    expect(text).not.toContain('\u0007');
+    expect(text.trim().split('\n')).toHaveLength(1);
+    expect(text).toContain('\\u{001B}');
+  });
+
   it.each([
     [['local', 'nowhere', 'https://api.example.com'], 'is not visit or call'],
     [['local', 'call', 'https://api.example.com/v1'], 'is not an origin'],

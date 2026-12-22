@@ -28,13 +28,22 @@ describe('tapflow config block', () => {
   it('accepts overrides', () => {
     const c = parse({
       allowedEnvs: ['local'],
-      build: { path: 'app/App.app', platform: 'android' },
+      build: { path: 'app/App.app.zip', platform: 'android' },
       flows: ['mobile/*.yaml'],
       device: 'Pixel_8 (API 34)',
     });
     expect(c.tapflow?.allowedEnvs).toEqual(['local']);
     expect(c.tapflow?.build?.platform).toBe('android');
   });
+
+  it.each(['a.app.zip', 'a/b.tar.gz', 'a.TGZ', 'out/app.apk'])(
+    'accepts the build file %s',
+    (path) => {
+      expect(
+        parse({ build: { path, platform: 'ios' } }).tapflow?.build?.path,
+      ).toBe(path);
+    },
+  );
 
   it.each([
     ['userinfo', { relayUrl: 'http://u:p@host:4000' }],
@@ -71,6 +80,38 @@ describe('tapflow config block', () => {
       { flows: Array.from({ length: 65 }, (_, i) => `f${i}`) },
     ],
     ['a long flow', { flows: ['a'.repeat(300)] }],
+    ['a lower-case tokenEnv', { tokenEnv: 'tapflow_token' }],
+    ['toString as tokenEnv', { tokenEnv: 'toString' }],
+    ['hasOwnProperty as tokenEnv', { tokenEnv: 'hasOwnProperty' }],
+    [
+      'the config directory as build',
+      { build: { path: '.', platform: 'ios' } },
+    ],
+    ['a dotfile build', { build: { path: '.env', platform: 'ios' } }],
+    [
+      'a dot directory build',
+      { build: { path: '.git/config', platform: 'ios' } },
+    ],
+    [
+      'a hidden segment build',
+      { build: { path: 'a/.h/x.apk', platform: 'ios' } },
+    ],
+    ['a directory build', { build: { path: 'app/', platform: 'ios' } }],
+    ['an ipa build', { build: { path: 'build/App.ipa', platform: 'ios' } }],
+    [
+      'a plain .app build',
+      { build: { path: 'build/App.app', platform: 'ios' } },
+    ],
+    ['a wildcard build', { build: { path: 'app/*.apk', platform: 'android' } }],
+    ['a brace flow', { flows: ['{..,a}/x'] }],
+    ['a brace flow to an absolute path', { flows: ['{/etc,a}/passwd'] }],
+    ['a bracket flow', { flows: ['a[b]'] }],
+    ['an extglob flow', { flows: ['!(a)/x'] }],
+    ['a flow with :', { flows: ['a:b'] }],
+    ['a flow with |', { flows: ['a|b'] }],
+    ['a flow with a control char', { flows: ['a\u0007b'] }],
+    ['a flow segment ending in a dot', { flows: ['a./x'] }],
+    ['a flow segment ending in a space', { flows: ['a /x'] }],
     ['a bad env name', { allowedEnvs: ['Local'] }],
     [
       'too many envs',

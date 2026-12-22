@@ -7,26 +7,42 @@ import {
 
 const MAX_FLOWS = 64;
 const MAX_PATH_LENGTH = 256;
+const ARTIFACT = /\.(?:app\.zip|tar\.gz|tgz|apk)$/i;
+
+const hasControl = (s: string): boolean =>
+  [...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
 
 /**
- * True for a path that stays under the config's directory by its text: relative, no `..` segment, no NUL, backslash
- * or drive letter, and not starting with `-` (so it can never read as an option).
+ * True for a path that stays under the config's directory by its text: relative, no `..` segment, no control
+ * character, backslash, drive letter or `{ } [ ] ( ) ! : " < > |`, no segment that ends in `.` or a space, and not
+ * starting with `-` (so it can never read as an option). `glob` also allows `*` and `?`.
  */
-export const isContainedPath = (p: string): boolean =>
+export const isContainedPath = (p: string, glob = false): boolean =>
   p.length > 0 &&
   p.length <= MAX_PATH_LENGTH &&
-  !p.includes('\0') &&
-  !p.includes('\\') &&
+  !hasControl(p) &&
   !p.startsWith('/') &&
   !p.startsWith('-') &&
   !/^[A-Za-z]:/.test(p) &&
-  !p.split('/').includes('..');
+  !(glob ? /[\\{}[\]()!:"<>|]/ : /[\\{}[\]()!:"<>|*?]/).test(p) &&
+  p.split('/').every((seg) => !/[. ]$/.test(seg));
 
-const RelativePath = z
+const FlowGlob = z
   .string()
   .refine(
-    isContainedPath,
-    'use a path relative to the config, without .. or a leading - , a backslash or a drive letter',
+    (p) => isContainedPath(p, true),
+    'use a path relative to the config: no .., leading -, backslash, drive letter or any of { } [ ] ( ) ! : " < > |',
+  );
+
+const BuildPath = z
+  .string()
+  .refine(
+    (p) => isContainedPath(p) && ARTIFACT.test(p),
+    'use a relative path to a build file ending in .app.zip, .tar.gz, .tgz or .apk, without .., wildcards or a leading -',
+  )
+  .refine(
+    (p) => !p.split('/').some((seg) => seg.startsWith('.')),
+    'a build path has no segment that starts with a dot',
   );
 
 /**
@@ -55,12 +71,12 @@ export const TapflowSchema = z
       ),
     build: z
       .object({
-        path: RelativePath,
+        path: BuildPath,
         platform: z.enum(['ios', 'android']),
       })
       .strict()
       .optional(),
-    flows: z.array(RelativePath).max(MAX_FLOWS).optional(),
+    flows: z.array(FlowGlob).max(MAX_FLOWS).optional(),
     allowedEnvs: z
       .array(z.string().regex(NAME_PATTERN).max(64))
       .max(16)

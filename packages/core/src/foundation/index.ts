@@ -26,7 +26,12 @@ export {
   writeFileNoFollow,
 } from './safe-fs.js';
 export { isPrivateHost } from './hosts.js';
-export { isTokenEnvName, parseRelay, type ParsedRelay } from './relay.js';
+export {
+  isTokenEnvName,
+  parseRelay,
+  type ParsedRelay,
+  readTokenEnv,
+} from './relay.js';
 export {
   FIXTURES_DIR,
   MAX_UPLOAD_BYTES,

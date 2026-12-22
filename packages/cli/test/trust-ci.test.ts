@@ -165,6 +165,7 @@ describe('the typed phrase of trust export --for-ci', () => {
     expect(existsSync(join(dir, 'bundle.json'))).toBe(true);
     const text = [...reportLines(report), ...exportScreen(plan)].join('\n');
     expect(text).toContain(`ownerFingerprint=${testOwnerKey().fingerprint}`);
+    expect(text).toContain('0 system1, 0 tapflow');
     expect(text).not.toContain('pass-phrase-1234');
   });
 });

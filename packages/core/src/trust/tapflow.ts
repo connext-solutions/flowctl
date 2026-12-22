@@ -1,11 +1,12 @@
 import {
   isPrivateHost,
   isTokenEnvName,
+  type ParsedRelay,
   parseRelay,
 } from '../foundation/index.js';
 import { assertCanWrite } from './admin.js';
+import { trustedProfile } from './env-vars.js';
 import {
-  hostOf,
   isLoopback,
   productionHosts,
   productionOriginFor,
@@ -17,11 +18,16 @@ import { TrustStore } from './store.js';
 import { trustedSystem1 } from './system1.js';
 import { replaceStoreDoc } from './write.js';
 
+/** One grant: Tapflow may run in the env `envName`, reach the relay at `origin` and send the token held in `tokenEnv`. */
+export interface TapflowGrant {
+  envName: string;
+  origin: string;
+  tokenEnv: string;
+}
+
 /** The `tapflow` section of the store, after its owner signature was verified (ADR 0051). */
 export interface TrustedTapflow {
-  allowedOrigins: string[];
-  tokenEnvs: string[];
-  allowedEnvs: string[];
+  grants: TapflowGrant[];
 }
 
 /** What one `flowctl trust add tapflow` adds: an env, a relay URL and the variable name of its token. */
@@ -48,15 +54,74 @@ export function trustedTapflow(store: TrustStore): TrustedTapflow | undefined {
   return value;
 }
 
+/** True when a Tapflow grant of the store uses the variable `name`, compared without case. */
+export const isTapflowToken = (store: TrustStore, name: string): boolean =>
+  trustedTapflow(store)?.grants.some(
+    (g) => g.tokenEnv.toUpperCase() === name.toUpperCase(),
+  ) === true;
+
+/**
+ * Why the variable `name` may not carry a Tapflow token: a System 1 key variable or a profile secret or username
+ * variable of the same store has it (compared without case), so one variable never serves two purposes.
+ *
+ * @returns the reason, or `undefined` when the name is free.
+ * @throws {TrustError} `trust_tampered` when an entry it reads is not owner-signed.
+ */
+export function tapflowTokenConflict(
+  store: TrustStore,
+  name: string,
+): string | undefined {
+  const wanted = name.toUpperCase();
+  if (
+    trustedSystem1(store)?.apiKeyEnvs.some(
+      (v) => v.toUpperCase() === wanted,
+    ) === true
+  )
+    return `"${name}" is a System 1 key variable in this store; use another variable for the Tapflow token.`;
+  for (const profile of Object.keys(store.data.profiles))
+    if (
+      trustedProfile(store, profile)?.envVars.some(
+        (v) => v.name.toUpperCase() === wanted,
+      ) === true
+    )
+      return `"${name}" is allowed for profile "${profile}" in this store; use another variable for the Tapflow token.`;
+  return undefined;
+}
+
+const canonicalHost = (host: string): string =>
+  parseRelay(`https://${host}`)?.hostname ?? host;
+
+/**
+ * Why `relay` may not be a Tapflow relay for any grant: its host is a production host (a production origin, or a
+ * production env and its origins), or its origin is the origin of a trusted env. IPv4 addresses written as IPv6 literals
+ * are compared as dotted decimal.
+ *
+ * @returns the reason, or `undefined`.
+ * @throws {TrustError} `trust_tampered` when an entry it reads is not owner-signed.
+ */
+export function checkTapflowRelay(
+  store: TrustStore,
+  relay: ParsedRelay,
+): string | undefined {
+  if (
+    productionOriginFor(store, relay.origin) !== undefined ||
+    productionHosts(store).some((h) => canonicalHost(h) === relay.hostname)
+  )
+    return `${relay.origin} is on a production host (a production origin, or a production env's origin); Tapflow never reaches it.`;
+  for (const name of Object.keys(store.data.envs))
+    if (trustedEnv(store, name)?.origin === relay.origin)
+      return `${relay.origin} is the origin of the env "${name}"; a relay is a separate service.`;
+  return undefined;
+}
+
 /**
  * Checks one addition and returns the section it would make, so the CLI can show the old and the new section before
  * the owner confirms. The env must be trusted with class `local` or `shared`, on no production host; the relay must be
- * a bare `ws`, `wss`, `http` or `https` URL on no production host (a check of every production origin and of the hosts
- * of every `production` env, as for `trust add origin`), plain `http` or `ws` only to this machine's network, and not
- * the env's own origin; the token variable must be an exact name that System 1 does not use.
+ * a bare `ws`, `wss`, `http` or `https` URL that passes {@link checkTapflowRelay}, plain `http` or `ws` only to this
+ * machine's network; the token variable must be an exact upper-case name that {@link tapflowTokenConflict} accepts.
  *
  * @throws {TrustError} `trust_entry_invalid` for each refusal above, for a `ci` store, for a `test` store with a relay
- *   off loopback, or when nothing is new; `trust_tampered` for an entry that is not owner-signed.
+ *   off loopback, or when the same grant is already there; `trust_tampered` for an entry that is not owner-signed.
  */
 export function planTapflow(
   store: TrustStore,
@@ -73,12 +138,10 @@ export function planTapflow(
     );
   if (!isTokenEnvName(add.tokenEnv))
     throw invalid(
-      `"${add.tokenEnv}" is not an exact environment variable name (letters, digits and _, not starting with a digit).`,
+      `"${add.tokenEnv}" is not an exact variable name: use upper-case letters, digits and _, starting with a letter.`,
     );
-  if (trustedSystem1(store)?.apiKeyEnvs.includes(add.tokenEnv) === true)
-    throw invalid(
-      `"${add.tokenEnv}" is a System 1 key variable in this store; use another variable for the Tapflow token.`,
-    );
+  const taken = tapflowTokenConflict(store, add.tokenEnv);
+  if (taken !== undefined) throw invalid(taken);
   const env = trustedEnv(store, add.env);
   if (env === undefined)
     throw invalid(
@@ -91,17 +154,8 @@ export function planTapflow(
     throw invalid(
       `The env "${add.env}" is production; Tapflow never runs there.`,
     );
-  if (
-    productionOriginFor(store, relay.origin) !== undefined ||
-    productionHosts(store).includes(hostOf(relay.origin) ?? '')
-  )
-    throw invalid(
-      `${relay.origin} is on a production host (a production origin, or a production env's origin); Tapflow never reaches it.`,
-    );
-  if (relay.origin === env.origin)
-    throw invalid(
-      `${relay.origin} is the origin of the env "${add.env}" itself; a relay is a separate service.`,
-    );
+  const bad = checkTapflowRelay(store, relay);
+  if (bad !== undefined) throw invalid(bad);
   if (!relay.secure && !isPrivateHost(relay.hostname))
     throw invalid(
       `${relay.url} is plain http or ws to another network; use wss or https, or a relay on this machine's network.`,
@@ -111,39 +165,48 @@ export function planTapflow(
       `A test store allows only a relay on this machine; ${relay.origin} is refused.`,
     );
   const before = trustedTapflow(store);
-  const union = (a: string[] | undefined, b: string): string[] => [
-    ...new Set([...(a ?? []), b]),
-  ];
-  const after: TrustedTapflow = {
-    allowedOrigins: union(before?.allowedOrigins, relay.origin),
-    tokenEnvs: union(before?.tokenEnvs, add.tokenEnv),
-    allowedEnvs: union(before?.allowedEnvs, add.env),
+  const grant: TapflowGrant = {
+    envName: add.env,
+    origin: relay.origin,
+    tokenEnv: add.tokenEnv,
   };
   if (
-    before !== undefined &&
-    after.allowedOrigins.length === before.allowedOrigins.length &&
-    after.tokenEnvs.length === before.tokenEnvs.length &&
-    after.allowedEnvs.length === before.allowedEnvs.length
+    before?.grants.some(
+      (g) =>
+        g.envName === grant.envName &&
+        g.origin === grant.origin &&
+        g.tokenEnv === grant.tokenEnv,
+    ) === true
   )
     throw invalid('The store already allows all of this; nothing was changed.');
-  return { before, after };
+  return { before, after: { grants: [...(before?.grants ?? []), grant] } };
 }
 
 /**
- * Adds a relay origin, a token variable name and an env to the store's `tapflow` section
- * (`flowctl trust add tapflow`), signed with the owner key. Existing values are kept.
+ * Adds one grant to the store's `tapflow` section (`flowctl trust add tapflow`), signed with the owner key. Existing
+ * grants are kept.
  *
- * @throws {TrustError} every refusal of {@link planTapflow}; `store_busy`; `trust_tampered` when the key is not the
- *   pinned owner key.
+ * @param expected the section the owner was shown; when the plan made now differs (the store changed while the owner
+ *   confirmed), nothing is written.
+ * @throws {TrustError} every refusal of {@link planTapflow}; `trust_entry_invalid` when `expected` is stale;
+ *   `store_busy`; `trust_tampered` when the key is not the pinned owner key.
  */
 export function addTapflow(
   store: TrustStore,
   key: OwnerKey,
   add: TapflowAddition,
+  expected?: TrustedTapflow,
 ): void {
   const fresh = TrustStore.open(store.dir);
   assertCanWrite(fresh, key);
   const { after } = planTapflow(fresh, add);
+  if (
+    expected !== undefined &&
+    JSON.stringify(expected) !== JSON.stringify(after)
+  )
+    throw invalid(
+      'The trust store changed while you were confirming; nothing was written. Run the command again.',
+    );
   replaceStoreDoc(
     fresh.dir,
     {

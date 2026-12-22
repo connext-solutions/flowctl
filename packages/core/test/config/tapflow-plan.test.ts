@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addProductionOrigin,
+  addProfileEnvVar,
   addSystem1,
+  addTapflow,
+  addTrustedEnv,
   planSystem1,
+  planTapflow,
   trustedTapflow,
   TrustStore,
-  planTapflow,
 } from '../../src/trust/index.js';
 import { editStore, testOwnerKey } from '../trust-fixture.js';
 import { fail, grant, LAN, plan, setup } from './tapflow-fixture.js';
+
+const key = testOwnerKey;
 
 describe('planTapflow refusals (ADR 0051)', () => {
   it.each([
@@ -16,40 +22,34 @@ describe('planTapflow refusals (ADR 0051)', () => {
     ['a query', 'http://192.168.1.20:4000?a=1'],
     ['a hash', 'http://192.168.1.20:4000#a'],
     ['another scheme', 'ftp://192.168.1.20:4000'],
+    ['an empty label', 'https://a..b'],
+    ['a leading dot', 'https://.a'],
+    ['a label starting with -', 'https://a.-b'],
+    ['the unspecified IPv4', 'https://0.0.0.0'],
+    ['the unspecified IPv6', 'https://[::]'],
+    ['a link-local address', 'https://169.254.169.254'],
+    ['a mapped link-local address', 'https://[::ffff:a9fe:a9fe]'],
+    ['a dotted mapped link-local address', 'http://[::ffff:169.254.169.254]'],
   ])('refuses %s', (_n, relay) => {
     const { s } = setup();
     expect(plan(s, { relay })).toMatchObject({ kind: 'trust_entry_invalid' });
     expect(plan(s, { relay }).message).toContain('is not a relay');
   });
 
-  it('refuses a bad token variable name and the prototype keys', () => {
+  it('refuses a token variable that is not an upper-case name', () => {
     const { s } = setup();
-    for (const tokenEnv of ['has space', '1X', '__proto__', 'constructor', '*'])
-      expect(plan(s, { tokenEnv }).message, tokenEnv).toContain(
-        'exact environment variable name',
+    for (const t of [
+      'has space',
+      '1X',
+      '__proto__',
+      'constructor',
+      'toString',
+      'tapflow_token',
+      '*',
+    ])
+      expect(plan(s, { tokenEnv: t }).message, t).toContain(
+        'not an exact variable name',
       );
-  });
-
-  it('refuses a System 1 key variable, and System 1 refuses a Tapflow token variable', () => {
-    const { s } = setup();
-    addSystem1(s, testOwnerKey(), {
-      host: 'api.typesafe.ai:443',
-      apiKeyEnv: 'TYPESAFE_API_KEY',
-      envs: ['local'],
-    });
-    const withS1 = TrustStore.open(s.dir);
-    expect(plan(withS1, { tokenEnv: 'TYPESAFE_API_KEY' }).message).toContain(
-      'System 1 key variable',
-    );
-    const withTf = grant(withS1, 'local');
-    const r = fail(() =>
-      planSystem1(withTf, {
-        host: 'b.example:443',
-        apiKeyEnv: 'TAPFLOW_TOKEN',
-        envs: ['local'],
-      }),
-    );
-    expect(r.message).toContain('already a Tapflow token variable');
   });
 
   it('refuses a missing env and a production env', () => {
@@ -62,7 +62,7 @@ describe('planTapflow refusals (ADR 0051)', () => {
     ).toContain('is production');
   });
 
-  it('refuses a production origin host and the host of a production env, at any port', () => {
+  it('refuses a production origin host, and the host of a production env, at any port and case', () => {
     const { s } = setup();
     expect(
       plan(s, { relay: 'https://api.prod.example.com:9443' }).message,
@@ -72,14 +72,33 @@ describe('planTapflow refusals (ADR 0051)', () => {
     ).toContain('production host');
   });
 
-  it('allows plain http and ws only on a private network', () => {
+  it('compares a production IPv4 host with its IPv6-mapped forms', () => {
     const { s } = setup();
+    addProductionOrigin(s, key(), 'https://10.0.0.5');
+    const p = TrustStore.open(s.dir);
+    for (const relay of [
+      'https://[::ffff:a00:5]',
+      'https://[::ffff:10.0.0.5]:8443',
+      'wss://10.0.0.5',
+    ])
+      expect(plan(p, { relay }).message, relay).toContain('production host');
+  });
+
+  it('treats a mapped private address as private and a mapped public one as public', () => {
+    const { s } = setup();
+    expect(() =>
+      planTapflow(s, {
+        env: 'local',
+        relay: 'ws://[::ffff:c0a8:114]:4000',
+        tokenEnv: 'T',
+      }),
+    ).not.toThrow();
+    expect(plan(s, { relay: 'ws://[::ffff:808:808]:4000' }).message).toContain(
+      'plain http or ws',
+    );
     expect(
       plan(s, { relay: 'http://relay.example.com:4000' }).message,
     ).toContain('plain http or ws');
-    expect(plan(s, { relay: 'ws://8.8.8.8:4000' }).message).toContain(
-      'plain http or ws',
-    );
     expect(() =>
       planTapflow(s, {
         env: 'local',
@@ -92,13 +111,25 @@ describe('planTapflow refusals (ADR 0051)', () => {
     ).not.toThrow();
   });
 
-  it("refuses the env's own origin, a ci store and a repeat", () => {
+  it('refuses a ci store and a repeated grant, and keeps every earlier grant', () => {
     const { s } = setup();
-    expect(plan(s, { relay: 'http://127.0.0.1:4200' }).message).toContain(
-      'origin of the env',
-    );
     const g = grant(s, 'local');
     expect(plan(g, {}).message).toContain('nothing was changed');
+    const more = grant(
+      grant(g, 'staging'),
+      'staging',
+      'https://relay.example.com',
+      'OTHER_TOKEN',
+    );
+    expect(trustedTapflow(more)?.grants).toEqual([
+      { envName: 'local', origin: LAN, tokenEnv: 'TAPFLOW_TOKEN' },
+      { envName: 'staging', origin: LAN, tokenEnv: 'TAPFLOW_TOKEN' },
+      {
+        envName: 'staging',
+        origin: 'https://relay.example.com',
+        tokenEnv: 'OTHER_TOKEN',
+      },
+    ]);
     editStore(g.dir, (d) => ({ ...d, markers: ['ci'] }));
     expect(plan(TrustStore.open(g.dir), { env: 'staging' }).message).toContain(
       'marked ci',
@@ -113,7 +144,12 @@ describe('planTapflow refusals (ADR 0051)', () => {
         ? d
         : {
             ...d,
-            tapflow: { ...d.tapflow, allowedOrigins: ['http://evil:1'] },
+            tapflow: {
+              ...d.tapflow,
+              grants: [
+                { envName: 'local', origin: 'http://evil:1', tokenEnv: 'X' },
+              ],
+            },
           },
     );
     expect(fail(() => trustedTapflow(TrustStore.open(g.dir))).kind).toBe(
@@ -121,18 +157,79 @@ describe('planTapflow refusals (ADR 0051)', () => {
     );
   });
 
-  it('keeps earlier grants when adding another', () => {
+  it('writes nothing when the store changed after the plan was shown', () => {
     const { s } = setup();
-    const g = grant(
-      grant(s, 'local'),
-      'staging',
-      'https://relay.example.com',
-      'OTHER_TOKEN',
-    );
-    expect(trustedTapflow(g)).toEqual({
-      allowedOrigins: [LAN, 'https://relay.example.com'],
-      tokenEnvs: ['TAPFLOW_TOKEN', 'OTHER_TOKEN'],
-      allowedEnvs: ['local', 'staging'],
+    const add = { env: 'local', relay: LAN, tokenEnv: 'TAPFLOW_TOKEN' };
+    const shown = planTapflow(s, add).after;
+    grant(s, 'staging');
+    const r = fail(() => addTapflow(s, key(), add, shown));
+    expect(r.message).toContain('changed while you were confirming');
+    expect(trustedTapflow(TrustStore.open(s.dir))?.grants).toHaveLength(1);
+    expect(() =>
+      addTapflow(s, key(), add, planTapflow(TrustStore.open(s.dir), add).after),
+    ).not.toThrow();
+  });
+});
+
+describe('one variable, one purpose (ADR 0051)', () => {
+  it('refuses a System 1 key variable, without case, in both directions', () => {
+    const { s } = setup();
+    addSystem1(s, key(), {
+      host: 'api.typesafe.ai:443',
+      apiKeyEnv: 'TypeSafe_Key',
+      envs: ['local'],
     });
+    const withS1 = TrustStore.open(s.dir);
+    expect(plan(withS1, { tokenEnv: 'TYPESAFE_KEY' }).message).toContain(
+      'System 1 key variable',
+    );
+    const g = grant(withS1, 'local');
+    const r = fail(() =>
+      planSystem1(g, {
+        host: 'b.example:443',
+        apiKeyEnv: 'tapflow_token',
+        envs: ['local'],
+      }),
+    );
+    expect(r.message).toContain('already a Tapflow token variable');
+  });
+
+  it('refuses a profile variable, without case, in both directions', () => {
+    const { s } = setup();
+    addProfileEnvVar(s, key(), 'admin', {
+      name: 'qa_password',
+      kind: 'secret',
+    });
+    const p = TrustStore.open(s.dir);
+    expect(plan(p, { tokenEnv: 'QA_PASSWORD' }).message).toContain(
+      'profile "admin"',
+    );
+    const g = grant(p, 'local');
+    expect(() =>
+      addProfileEnvVar(g, key(), 'admin', {
+        name: 'Tapflow_Token',
+        kind: 'secret',
+      }),
+    ).toThrow('Tapflow token variable');
+  });
+});
+
+describe('relay and env origins (ADR 0051)', () => {
+  it('refuses a relay on the origin of any trusted env', () => {
+    const { s } = setup();
+    expect(plan(s, { relay: 'http://127.0.0.1:4200' }).message).toContain(
+      'origin of the env "local"',
+    );
+    expect(plan(s, { relay: 'http://127.0.0.1:4300' }).message).toContain(
+      'origin of the env "staging"',
+    );
+  });
+
+  it('refuses a new env on the origin of a granted relay', () => {
+    const { s } = setup();
+    const g = grant(s, 'local');
+    expect(() =>
+      addTrustedEnv(g, key(), 'lan', { origin: LAN, class: 'local' }),
+    ).toThrow('is a Tapflow relay');
   });
 });

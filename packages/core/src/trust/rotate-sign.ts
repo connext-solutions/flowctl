@@ -212,6 +212,6 @@ export const countEntries = (d: TrustStoreDoc): EntryCounts => ({
   hooks: Object.keys(d.hooks).length,
   anchor: d.anchor === undefined ? 0 : 1,
   system1: d.system1 === undefined ? 0 : 1,
-  tapflow: d.tapflow === undefined ? 0 : 1,
+  tapflow: d.tapflow?.grants.length ?? 0,
   reviewerKeys: d.reviewerKeys.length,
 });

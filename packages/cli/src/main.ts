@@ -278,7 +278,9 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     return await HANDLERS[name]({ cfg, args, values, trusted, store });
   } catch (e) {
     if (e instanceof TrustError) {
-      process.stderr.write(`flowctl: ${e.kind}: ${e.message}\n`);
+      process.stderr.write(
+        `flowctl: ${e.kind}: ${terminalSafe(e.message, Infinity)}\n`,
+      );
       return USAGE_KINDS.includes(e.kind) ? 2 : 3;
     }
     if (e instanceof RunError) {

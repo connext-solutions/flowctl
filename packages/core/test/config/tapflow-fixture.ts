@@ -29,7 +29,7 @@ export const TF = {
   relayUrl: 'ws://192.168.1.20:4000',
   tokenEnv: 'TAPFLOW_TOKEN',
   device: 'iPhone 15',
-  build: { path: 'app/App.app', platform: 'ios' },
+  build: { path: 'app/App.app.zip', platform: 'ios' },
   flows: ['mobile/*.yaml'],
 };
 export const repo = (tapflow: Record<string, unknown> = TF) => ({

@@ -104,7 +104,7 @@ export interface TrustView {
   noDefault?: string;
   /** Why System 1 may not be used at all: its endpoint or key variable is outside the store's `system1` section. */
   system1Refused?: string;
-  /** Why Tapflow may not be used at all: no env of `tapflow.allowedEnvs` lists the relay origin (ADR 0051). */
+  /** Why Tapflow may not be used at all: the store holds no grant for this relay, token variable and env (ADR 0051). */
   tapflowRefused?: string;
   /**
    * Per trusted env, the origins a run may visit and call: the repo `target.scope` lists intersected with the env

@@ -104,17 +104,16 @@ const System1Entry = z
   .strict();
 
 /**
- * Where Tapflow may run on this machine (ADR 0051), owner-signed as the scalar singleton `tapflow`: relay origins as
- * exact `http` or `https` origins (`ws` and `wss` are stored as those), the variable names its token may come from,
- * and the envs it may run in. The repo config can only choose among them.
+ * Where Tapflow may run on this machine (ADR 0051), owner-signed as the scalar singleton `tapflow`: a list of grants,
+ * each one an env, an exact `http` or `https` relay origin (`ws` and `wss` are stored as those) and the variable its
+ * token may come from, together. The repo config can only choose among them.
  */
+const TapflowGrant = z
+  .object({ envName: Name, origin: z.string(), tokenEnv: z.string() })
+  .strict();
+
 const TapflowEntry = z
-  .object({
-    allowedOrigins: z.array(z.string()),
-    tokenEnvs: z.array(z.string()),
-    allowedEnvs: z.array(Name),
-    sig: z.string(),
-  })
+  .object({ grants: z.array(TapflowGrant), sig: z.string() })
   .strict();
 
 const Hex64 = z.string().regex(/^[0-9a-f]{64}$/);

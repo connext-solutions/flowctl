@@ -2,6 +2,7 @@ import { assertCanWrite } from './admin.js';
 import { TrustError } from './errors.js';
 import type { OwnerKey } from './owner-key.js';
 import { TrustStore } from './store.js';
+import { isTapflowToken } from './tapflow.js';
 import { replaceStoreDoc } from './write.js';
 
 /** How a variable may be used: a `secret` (passwords, tokens) or a `username` (ADR 0024 section 4). */
@@ -88,6 +89,11 @@ export function addProfileEnvVar(
     loginOrigins: [],
     envVars: [],
   };
+  if (isTapflowToken(fresh, envVar.name))
+    throw new TrustError(
+      'trust_entry_invalid',
+      `${envVar.name} is a Tapflow token variable in this store; use another variable for the profile.`,
+    );
   if (allowedEnvVar(fresh, profile, envVar.name) !== undefined)
     throw new TrustError(
       'trust_entry_invalid',

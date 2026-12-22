@@ -10,9 +10,14 @@ import {
 import { confirmNonce, openTty } from './trust-tty.js';
 
 const show = (s: TrustedTapflow | undefined): string =>
-  s === undefined
+  s === undefined || s.grants.length === 0
     ? '  (none: Tapflow is off everywhere)\n'
-    : `  relays:     ${s.allowedOrigins.join(', ')}\n  token vars: ${s.tokenEnvs.join(', ')}\n  envs:       ${s.allowedEnvs.join(', ')}\n`;
+    : s.grants
+        .map(
+          (g) =>
+            `  env ${g.envName}: relay ${g.origin}, token variable ${g.tokenEnv}\n`,
+        )
+        .join('');
 
 /**
  * `flowctl trust add tapflow <env> <relay> <TOKEN_ENV>`: shows the store's `tapflow` section before and after, asks for
@@ -36,7 +41,7 @@ export function trustAddTapflow(
   try {
     tty.write(
       displayText(
-        `\nTapflow on this machine, now:\n${show(before)}after:\n${show(after)}Tapflow uploads your build and sends the token in ${tokenEnv} to the relay; allow only a relay you run.\n`,
+        `\nTapflow on this machine, now:\n${show(before)}after:\n${show(after)}TOKEN VARIABLE: ${tokenEnv}\nTapflow uploads your build and sends the value of ${tokenEnv} to ${relay}; allow only a relay you run, and a variable that holds only its token.\n`,
       ),
     );
     confirmNonce(tty, `allow Tapflow at ${relay} with ${tokenEnv} in ${env}`);
@@ -44,10 +49,8 @@ export function trustAddTapflow(
       defaultKeyDir(),
       tty.ask('Owner-key passphrase: ', { echo: false }),
     );
-    addTapflow(store, key, add);
-    out(
-      `allowed Tapflow at ${after.allowedOrigins.join(', ')} with ${after.tokenEnvs.join(', ')} in ${after.allowedEnvs.join(', ')}\n`,
-    );
+    addTapflow(store, key, add, after);
+    out(`allowed Tapflow in ${env} at ${relay} with ${tokenEnv}\n`);
   } finally {
     tty.close();
   }

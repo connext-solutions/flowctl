@@ -96,6 +96,7 @@ it('exposes exactly the documented runtime interface', () => {
     'planSystem1',
     'planTapflow',
     'readConfirmEntries',
+    'readTokenEnv',
     'reconcileGaps',
     'reconcileRun',
     'recoverRotation',

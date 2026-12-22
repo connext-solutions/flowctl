@@ -104,8 +104,10 @@ export { loadReviewerKey } from './keys-load.js';
 export { addEnvOrigin, checkEnvOrigin, type OriginSet } from './env-origins.js';
 export {
   addTapflow,
+  checkTapflowRelay,
   planTapflow,
-  type TapflowAddition,
+  tapflowTokenConflict,
+  type TapflowGrant,
   type TrustedTapflow,
   trustedTapflow,
 } from './tapflow.js';

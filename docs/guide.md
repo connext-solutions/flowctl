@@ -73,17 +73,19 @@ npx flowctl trust add system1 api.cloudflare.com:443 CLOUDFLARE_API_TOKEN local 
 
 flowctl's prompts were tuned on Jev, so Clef has not been measured yet; replay never uses either.
 
+Every run also has a wall-clock budget, `target.budgets.wallClockMs` (10 minutes, the default and the maximum): when it runs out the run is stopped mid-step and ends `error: budget_exceeded`.
+
 ### Tapflow mobile target (experimental)
 
-An optional `tapflow` block runs mobile flows on a [Tapflow](https://www.tapflow.dev) relay (ADR 0051). The relay URL, the NAME of the variable that holds the token, and the envs are allowed once on this machine; the repo can only choose among them:
+An optional `tapflow` block configures a [Tapflow](https://www.tapflow.dev) relay for mobile flows (ADR 0051). The config and the trust grant exist now; the command that runs flows through the relay comes in a later change. The owner allows a grant once on this machine: one env, one relay and one token variable together. The repo can only choose among the grants:
 
 ```yaml
 tapflow:
   relayUrl: ws://192.168.1.20:4000   # scheme, host and optional port only
-  tokenEnv: TAPFLOW_TOKEN            # the variable's name, never the token
+  tokenEnv: TAPFLOW_TOKEN            # the variable's NAME (upper case), never the token
   device: iPhone 15
-  build: { path: build/App.app, platform: ios }   # inside this folder
-  flows: [mobile/*.yaml]                          # relative globs
+  build: { path: build/App.app.zip, platform: ios }  # .app.zip, .tar.gz, .tgz or .apk, inside this folder
+  flows: [mobile/*.yaml]                             # relative globs
   allowedEnvs: [local, staging]
 ```
 
@@ -91,9 +93,7 @@ tapflow:
 npx flowctl trust add tapflow local http://192.168.1.20:4000 TAPFLOW_TOKEN
 ```
 
-The verdict is Tapflow's exit code and JUnit file, never a model. `tapflow flow run` is experimental upstream.
-
-Every run also has a wall-clock budget, `target.budgets.wallClockMs` (10 minutes, the default and the maximum): when it runs out the run is stopped mid-step and ends `error: budget_exceeded`.
+The variable must not be one System 1 or a profile uses. The verdict will be Tapflow's exit code and JUnit file, never a model. `tapflow flow run` is experimental upstream.
 
 ## The trust store
 

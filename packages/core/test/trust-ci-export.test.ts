@@ -3,6 +3,7 @@ import { userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  addTapflow,
   exportForCi,
   planExport,
   TrustStore,
@@ -21,6 +22,28 @@ const json = (path: string): Record<string, any> =>
   JSON.parse(readFileSync(path, 'utf8'));
 
 describe('trust export --for-ci (ADR 0025 Amendment 2026-11-02 section 1)', () => {
+  it('copies the tapflow grants into a bundle that verifies, and counts them', () => {
+    const s = ciSource();
+    addTapflow(s.store, testOwnerKey(), {
+      env: 'local',
+      relay: 'http://127.0.0.1:4000',
+      tokenEnv: 'TAPFLOW_TOKEN',
+    });
+    const store = TrustStore.open(s.store.dir);
+    expect(
+      planExport(store, signedRequest(s.root, s.bundle)).counts.tapflow,
+    ).toBe(1);
+    const report = exportSigned(store, signedRequest(s.root, s.bundle));
+    expect(verifyBundle(s.bundle, pin()).bundleId).toBe(report.bundleId);
+    expect(json(join(s.bundle, 'store', 'trust.json')).tapflow.grants).toEqual([
+      {
+        envName: 'local',
+        origin: 'http://127.0.0.1:4000',
+        tokenEnv: 'TAPFLOW_TOKEN',
+      },
+    ]);
+  });
+
   it('writes a signed bundle that verifies and records the export in the source', () => {
     const s = ciSource();
     const report = exportSigned(s.store, signedRequest(s.root, s.bundle));

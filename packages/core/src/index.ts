@@ -10,6 +10,7 @@ export {
   type ResolvedEnv,
   type TrustView,
 } from './config.js';
+export { readTokenEnv } from './foundation/index.js';
 export {
   type EffectiveConfig,
   effectiveConfig,

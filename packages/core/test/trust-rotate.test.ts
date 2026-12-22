@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   addSystem1,
+  addTapflow,
   loadOwnerKey,
   planRotation,
   rotateOwner,
   TrustStore,
   trustedSystem1,
+  trustedTapflow,
 } from '../src/trust/index.js';
 import { readAnchor } from '../src/trust/anchor.js';
 import { editStore } from './trust-fixture.js';
@@ -32,12 +34,18 @@ describe('trust key rotate-owner (ADR 0025 Amendment 2026-11-02 section 5)', () 
         apiKeyEnv: 'TYPESAFE_API_KEY',
         envs: ['local'],
       });
+      addTapflow(TrustStore.open(storeDir), key, {
+        env: 'local',
+        relay: 'http://127.0.0.1:4000',
+        tokenEnv: 'TAPFLOW_TOKEN',
+      });
       const plan = planRotation(storeDir);
       expect(plan.counts).toMatchObject({
         projects: 1,
         roots: 1,
         anchor: 1,
         system1: 1,
+        tapflow: 1,
       });
       expect(plan.storeSha256).toMatch(/^[0-9a-f]{64}$/);
       const done = rotateOwner(storeDir, keyDir, plan, key, NEW);
@@ -50,6 +58,7 @@ describe('trust key rotate-owner (ADR 0025 Amendment 2026-11-02 section 5)', () 
         'genesis',
         'write',
         'write',
+        'write',
         'rotate',
         'write',
       ]);
@@ -59,6 +68,13 @@ describe('trust key rotate-owner (ADR 0025 Amendment 2026-11-02 section 5)', () 
         pending: null,
       });
       expect(loadOwnerKey(keyDir, NEW).fingerprint).toBe(done.fingerprint);
+      expect(trustedTapflow(store)?.grants).toEqual([
+        {
+          envName: 'local',
+          origin: 'http://127.0.0.1:4000',
+          tokenEnv: 'TAPFLOW_TOKEN',
+        },
+      ]);
       expect(retired(keyDir)).toEqual([done.retired]);
       expect(staged(storeDir, keyDir)).toBe(false);
       const value = { loginOrigins: [], envVars: [] };

@@ -4,7 +4,7 @@ import { isLoopback, productionOriginFor, trustedEnv } from './envs.js';
 import { TrustError } from './errors.js';
 import type { OwnerKey } from './owner-key.js';
 import { TrustStore } from './store.js';
-import { trustedTapflow } from './tapflow.js';
+import { isTapflowToken } from './tapflow.js';
 import { replaceStoreDoc } from './write.js';
 
 /** The `system1` section of the store, after its owner signature was verified. */
@@ -93,7 +93,7 @@ export function planSystem1(
     throw invalid(
       `"${add.apiKeyEnv}" is not an exact environment variable name (letters, digits and _, not starting with a digit).`,
     );
-  if (trustedTapflow(store)?.tokenEnvs.includes(add.apiKeyEnv) === true)
+  if (isTapflowToken(store, add.apiKeyEnv))
     throw invalid(
       `"${add.apiKeyEnv}" is already a Tapflow token variable in this store; one variable never carries two secrets for two services.`,
     );
