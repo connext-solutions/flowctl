@@ -1,5 +1,5 @@
 import { TapflowRunError } from './errors.js';
-import { hasControl } from './relay.js';
+import { hasControl, isTimerMs } from './relay.js';
 import type { SpawnFn } from './run.js';
 
 const MAX_FLOWS = 200;
@@ -64,6 +64,14 @@ export function buildArgs(options: RunOptions, relayWs: string): string[] {
   return args;
 }
 
+/**
+ * Checks every option of {@link RunOptions} before anything is spawned.
+ *
+ * @remarks Paths and the device are refused when they could be read as an option (leading `-`), are empty or
+ * hold control characters; the device and build id must match fixed patterns; `timeoutMs` and `killGraceMs`
+ * must be integers from 1 to 2147483647 (the range a timer holds).
+ * @throws {TapflowRunError} `invalid_input` with a message that names the option.
+ */
 export function assertOptions(options: RunOptions): void {
   const fail = (message: string): never => {
     throw new TapflowRunError('invalid_input', message);
@@ -86,6 +94,8 @@ export function assertOptions(options: RunOptions): void {
     );
   if (!ID_PATTERN.test(options.buildId))
     fail('The build id has an unexpected format.');
-  if (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)
-    fail('timeoutMs must be a positive number.');
+  if (!isTimerMs(options.timeoutMs))
+    fail('timeoutMs must be an integer from 1 to 2147483647.');
+  if (options.killGraceMs !== undefined && !isTimerMs(options.killGraceMs))
+    fail('killGraceMs must be an integer from 1 to 2147483647.');
 }

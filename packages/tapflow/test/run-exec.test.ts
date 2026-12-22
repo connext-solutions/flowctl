@@ -85,4 +85,16 @@ describe('runFlows with a fake tapflow executable', () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(() => process.kill(pid, 0)).toThrow();
   });
+
+  it('reaps a grandchild that outlives a normal exit', async () => {
+    const result = await runFlows({
+      ...base,
+      tapflowBin: bin,
+      env: env('leak'),
+    });
+    expect(result.outcome).toBe('passed');
+    const pid = Number(await readFile(join(dir, 'pid'), 'utf8'));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(() => process.kill(pid, 0)).toThrow();
+  });
 });

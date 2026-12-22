@@ -1,11 +1,4 @@
-import {
-  mkdir,
-  symlink,
-  mkdtemp,
-  rm,
-  truncate,
-  writeFile,
-} from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import {
   createServer,
   type IncomingMessage,
@@ -16,11 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  MAX_BUILD_BYTES,
-  TapflowUploadError,
-  uploadBuild,
-} from '../src/index.js';
+import { TapflowUploadError, uploadBuild } from '../src/index.js';
 
 const TOKEN = 'tflw_pat_supersecret';
 type Seen = {
@@ -117,7 +106,7 @@ describe('uploadBuild', () => {
   it.each([
     [401, 'unauthorized'],
     [403, 'forbidden'],
-    [413, 'remote_rejected'],
+    [413, 'file_too_large'],
     [415, 'remote_rejected'],
     [429, 'rate_limited'],
     [400, 'remote_rejected'],
@@ -215,5 +204,62 @@ describe('uploadBuild', () => {
       }),
     );
     expect(error.message).not.toContain(TOKEN);
+  });
+
+  it('wraps a failure while reading the answer body', async () => {
+    const body = new ReadableStream({
+      pull() {
+        throw new Error(`reset ${TOKEN}`);
+      },
+    });
+    const fetchImpl = (() =>
+      Promise.resolve(new Response(body, { status: 200 }))) as typeof fetch;
+    const error = await kindOf(
+      uploadBuild({
+        relayUrl: relay,
+        token: TOKEN,
+        file: await make('a.apk'),
+        fetchImpl,
+      }),
+    );
+    expect(error.kind).toBe('network');
+    expect(error.message).not.toContain(TOKEN);
+  });
+
+  it('reports a stalled answer body as a timeout', async () => {
+    const fetchImpl = ((_url: string, init: RequestInit) =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              init.signal?.addEventListener('abort', () =>
+                controller.error(new Error('aborted')),
+              );
+            },
+          }),
+          { status: 200 },
+        ),
+      )) as unknown as typeof fetch;
+    const error = await kindOf(
+      uploadBuild({
+        relayUrl: relay,
+        token: TOKEN,
+        file: await make('a.apk'),
+        fetchImpl,
+        timeoutMs: 80,
+      }),
+    );
+    expect(error.kind).toBe('timeout');
+  });
+
+  it('strips ANSI and control characters from the relay error text', async () => {
+    handler = (res) => {
+      res.statusCode = 400;
+      res.end(JSON.stringify({ error: '\u001b[31mred\u001b[0m\u0007 bell' }));
+    };
+    const error = await kindOf(
+      uploadBuild({ relayUrl: relay, token: TOKEN, file: await make('a.apk') }),
+    );
+    expect(error.message).toContain('(red bell)');
   });
 });

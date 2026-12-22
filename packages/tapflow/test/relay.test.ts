@@ -52,3 +52,19 @@ describe('redact', () => {
     expect(redact('keep', '')).toBe('keep');
   });
 });
+
+describe('redact forms', () => {
+  const secret = 'tflw_pat_a/b+c=';
+  it('masks raw, URL-encoded, JSON-escaped and base64 spellings', () => {
+    const base64 = Buffer.from(secret).toString('base64');
+    const text = [
+      secret,
+      encodeURIComponent(secret),
+      JSON.stringify(secret).slice(1, -1),
+      base64,
+    ].join(' | ');
+    const out = redact(text, secret);
+    expect(out).not.toContain('tflw_pat');
+    expect(out).not.toContain(base64);
+  });
+});

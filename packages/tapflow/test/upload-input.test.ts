@@ -97,7 +97,7 @@ describe('uploadBuild input checks (nothing is sent)', () => {
           }),
         )
       ).kind,
-    ).toBe('file_too_large');
+    ).toBe('invalid_input');
   });
 
   it('refuses a symlinked build file', async () => {
@@ -136,5 +136,34 @@ describe('uploadBuild input checks (nothing is sent)', () => {
     expect(
       (await kindOf(uploadBuild({ ...base, relayUrl: 'ws://u:p@host' }))).kind,
     ).toBe('invalid_input');
+  });
+
+  it('refuses bad timeouts before reading the file', async () => {
+    const file = await make('t.apk');
+    for (const timeoutMs of [0, -5, 1.5, Number.NaN, Infinity, 2 ** 31])
+      expect(
+        (
+          await kindOf(
+            uploadBuild({ relayUrl: relay, token: TOKEN, file, timeoutMs }),
+          )
+        ).kind,
+      ).toBe('invalid_input');
+  });
+
+  it('refuses a relay URL with a literal ? or #', async () => {
+    const file = await make('q.apk');
+    for (const relayUrl of ['ws://h?a=1', 'ws://h#x', 'ws://h/?'])
+      expect(
+        (await kindOf(uploadBuild({ relayUrl, token: TOKEN, file }))).kind,
+      ).toBe('invalid_input');
+  });
+
+  it('says why a symlink is refused', async () => {
+    const real = await make('r2.apk');
+    await symlink(real, join(dir, 'l2.apk'));
+    const error = await kindOf(
+      uploadBuild({ relayUrl: relay, token: TOKEN, file: join(dir, 'l2.apk') }),
+    );
+    expect(error.message).toMatch(/symbolic link/);
   });
 });

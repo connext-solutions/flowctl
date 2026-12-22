@@ -14,7 +14,7 @@ export type UploadErrorKind =
   | 'bad_response';
 
 /** Why a Tapflow run could not be started from the given options. */
-export type RunErrorKind = 'invalid_input';
+export type RunErrorKind = 'invalid_input' | 'unsupported_platform';
 
 /**
  * A build upload that did not produce a build id.

@@ -79,3 +79,71 @@ describe('summarize', () => {
     ).toMatchObject({ timedOut: true, hint: 'slow' });
   });
 });
+
+describe('summarize verdict table', () => {
+  const suite = (body: string): string =>
+    `<testsuites><testsuite>${body}</testsuite></testsuites>`;
+  const pass = '<testcase name="a"/>';
+  const skip = '<testcase name="s"><skipped/></testcase>';
+  const fail = '<testcase name="f"><failure message="x"/></testcase>';
+  const err = '<testcase name="e"><error message="x"/></testcase>';
+
+  it('exit 0 with only skipped flows is an error, not a pass', () => {
+    const s = summarize(run({}), suite(skip));
+    expect(s.verdict).toBe('error');
+    expect(s.hint).toMatch(/no flow ran/);
+  });
+
+  it('exit 0 with passed and skipped flows passes', () => {
+    expect(summarize(run({}), suite(pass + skip)).verdict).toBe('passed');
+  });
+
+  it('an error testcase fails the run', () => {
+    expect(summarize(run({}), suite(pass + err)).verdict).toBe('failed');
+  });
+
+  it('cancelled stays cancelled with a clean or missing report', () => {
+    const cancelled = run({
+      outcome: 'cancelled',
+      exitCode: 130,
+      aborted: true,
+    });
+    expect(summarize(cancelled, suite(pass)).verdict).toBe('cancelled');
+    expect(summarize(cancelled, undefined).verdict).toBe('cancelled');
+  });
+
+  it('a timeout with a failing partial report is failed, with a clean one an error', () => {
+    const timeout = run({ outcome: 'error', exitCode: null, timedOut: true });
+    expect(summarize(timeout, suite(fail)).verdict).toBe('failed');
+    expect(summarize(timeout, suite(pass)).verdict).toBe('error');
+  });
+
+  it('exit 0 after an abort is still cancelled', () => {
+    expect(
+      summarize(run({ outcome: 'cancelled', aborted: true }), suite(pass))
+        .verdict,
+    ).toBe('cancelled');
+  });
+
+  it('reads a nested testsuites/testsuite report and keeps duplicate names', () => {
+    const s = summarize(run({}), suite(pass + pass));
+    expect(s.counts.passed).toBe(2);
+    expect(s.verdict).toBe('passed');
+  });
+
+  it('a failure stated outside any testcase fails an exit 0 run', () => {
+    const s = summarize(run({}), suite(`<failure message="suite"/>${pass}`));
+    expect(s.verdict).toBe('failed');
+    const attr = '<testsuite failures="1"><testcase name="a"/></testsuite>';
+    expect(summarize(run({}), attr).verdict).toBe('failed');
+  });
+
+  it('an inconsistent report is unavailable and an exit 0 run is an error', () => {
+    const s = summarize(
+      run({}),
+      '<testsuite tests="5"><testcase name="a"/></testsuite>',
+    );
+    expect(s.junit.available).toBe(false);
+    expect(s.verdict).toBe('error');
+  });
+});
