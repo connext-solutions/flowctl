@@ -55,8 +55,11 @@ export function reapGroup(child: ChildLike): void {
  * short) and, if `close` does not follow within `drainMs` because a grandchild keeps the pipes open, the pipes
  * are destroyed and the run settles with the real exit code. A timeout or abort after the exit does not
  * change the outcome: it kills the group, destroys the pipes and settles with the real exit code. A late
- * `error` with a pid kills the group and settles after `graceMs` if no `close` follows. A spawn failure
- * (`error` without a pid) settles at once.
+ * `error` with a pid kills the group and settles after `graceMs` if no `close` follows; a second `error` is
+ * ignored (the listener never throws). A spawn failure (`error` without a pid) settles at once. The SIGKILL
+ * escalation is skipped once the child has exited. The timers are `AbortSignal.timeout` timers, which do not
+ * keep the event loop alive by themselves: the child handle and its open pipes do, until the pipes are
+ * destroyed at the end.
  */
 export function supervise(
   child: ChildLike,
@@ -101,7 +104,9 @@ export function supervise(
       if (cause !== undefined) return;
       cause = why;
       killGroup(child, 'SIGTERM');
-      later(options.graceMs, () => killGroup(child, 'SIGKILL'));
+      later(options.graceMs, () => {
+        if (exited === undefined) killGroup(child, 'SIGKILL');
+      });
     }
     options.budget.addEventListener('abort', onTimeout, { once: true });
     options.signal?.addEventListener('abort', onAbort, { once: true });
@@ -111,7 +116,8 @@ export function supervise(
       reapGroup(child);
       later(options.drainMs, finishExited);
     });
-    child.once('error', (error) => {
+    child.on('error', (error) => {
+      if (settled) return;
       if (child.pid === undefined)
         return settle({ code: null, signal: null, spawnError: error.message });
       reapGroup(child);

@@ -66,7 +66,10 @@ describe('summarize', () => {
       'failed',
     );
     expect(
-      summarize(run({ outcome: 'cancelled', exitCode: 130 }), bad).verdict,
+      summarize(
+        run({ outcome: 'cancelled', exitCode: 130, aborted: true }),
+        bad,
+      ).verdict,
     ).toBe('cancelled');
   });
 

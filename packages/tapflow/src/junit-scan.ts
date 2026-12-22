@@ -4,6 +4,12 @@ import { bad } from './junit-types.js';
 const MAX_TEXT = 500;
 const MAX_TAG = 8 * 1024;
 const MAX_ATTRS = 64;
+const MAX_VALUE = 64 * 1024;
+const LONG_VALUE = new Set(['message', 'type']);
+const KEEP_VALUE = 2000;
+
+const valueEnd = (name: string, from: number, end: number): number =>
+  LONG_VALUE.has(name) ? Math.min(end, from + KEEP_VALUE) : end;
 const MAX_REFERENCE = 10;
 const KNOWN_ATTRS = new Set([
   'name',
@@ -120,9 +126,14 @@ export function readAttrs(src: string): Map<string, string> {
     if (found.has(name))
       return bad('malformed', `The attribute ${name} is repeated.`);
     const lower = name.toLowerCase();
+    if (!LONG_VALUE.has(lower) && end - i - 1 > MAX_VALUE)
+      return bad(
+        'malformed',
+        `The attribute ${name} is longer than ${MAX_VALUE} characters.`,
+      );
     if (KNOWN_ATTRS.has(lower) && lower !== name)
       return bad('malformed', `The attribute ${name} must be lower case.`);
-    found.set(name, decode(src.slice(i + 1, end)));
+    found.set(name, decode(src.slice(i + 1, valueEnd(lower, i + 1, end))));
     i = end + 1;
     if (i < n && !isSpace(src.charCodeAt(i)))
       return bad('malformed', 'Attributes must be separated by white space.');
@@ -140,23 +151,28 @@ export type Tag = {
 /**
  * Finds the end of the tag that starts at `start` and splits it into name and attribute text.
  *
- * @remarks A tag longer than 8 KB is `malformed`; each step either advances or fails, so a missing `>` costs
- * one bounded walk and stops the scan.
+ * @remarks The part of a tag outside quotes is limited to 8 KB; the quoted values are not limited here (the
+ * report is capped at 512 KB as a whole). Each step either advances or fails, and a quote is matched with one
+ * `indexOf` that consumes it, so the walk is linear and a missing `>` or quote stops the scan.
  */
 export function readTag(xml: string, start: number): Tag {
-  const limit = Math.min(xml.length, start + MAX_TAG);
   let i = start + 1;
-  for (; i < limit; i += 1) {
+  let budget = MAX_TAG;
+  for (; i < xml.length; i += 1) {
     const ch = xml[i];
     if (ch === '"' || ch === "'") {
       const close = xml.indexOf(ch, i + 1);
-      if (close === -1 || close >= limit)
+      if (close === -1)
         return bad('malformed', 'An attribute value is not closed.');
       i = close;
     } else if (ch === '>') break;
+    else if ((budget -= 1) < 0)
+      return bad(
+        'malformed',
+        'A tag is longer than 8 KB outside its attribute values.',
+      );
   }
-  if (i >= limit || xml[i] !== '>')
-    return bad('malformed', 'A tag is not closed or is longer than 8 KB.');
+  if (i >= xml.length) return bad('malformed', 'A tag is not closed.');
   let inner = xml.slice(start + 1, i);
   const selfClose = inner.endsWith('/');
   if (selfClose) inner = inner.slice(0, -1);

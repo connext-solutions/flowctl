@@ -5,7 +5,18 @@ import {
   type FlowStatus,
   type JunitReport,
 } from './junit-types.js';
+import { cleanText } from './clean-text.js';
 import { clean, decode, readAttrs, readTag, toCount } from './junit-scan.js';
+
+/** A testcase name is compared as written: one that cleaning or trimming would change is refused. */
+function exactName(raw: string): string {
+  if (cleanText(raw) !== raw || raw.trim() !== raw)
+    bad(
+      'malformed',
+      'A testcase name has surrounding white space, control or invisible characters.',
+    );
+  return raw;
+}
 
 const MAX_CHILD_TEXT = 2000;
 const MAX_DEPTH = 32;
@@ -38,7 +49,7 @@ type Child = { status: FlowStatus; message: string; text: string };
  * limited to 8 KB and 64 attributes, and no regular expression runs over the document, so the work is
  * linear in the input (cap 512 KB). A DOCTYPE or entity declaration outside a comment or CDATA is refused:
  * nothing is expanded, so no XXE and no billion laughs; only the five predefined and numeric references are
- * decoded. Names and messages are cleaned (`cleanText`) and cut to 500 characters. Namespace prefixes are
+ * decoded. Messages are cleaned (`cleanText`) and cut to 500 characters. A testcase name is never normalised: one with surrounding white space or a control, bidi or zero-width character (entities included) makes the report `malformed`, so it cannot be folded into the name of another flow. Namespace prefixes are
  * ignored (`x:failure` is a failure).
  *
  * What the report may claim is checked so a tolerant reader cannot hide a failure: `tests`, `failures`,
@@ -109,6 +120,13 @@ export function parseJunitReport(xml: string): JunitReport {
     if (xml.startsWith('<!--', lt)) {
       const end = xml.indexOf('-->', lt + 4);
       if (end === -1) bad('malformed', 'A comment is not closed.');
+      if (
+        xml.startsWith('>', lt + 4) ||
+        xml.startsWith('->', lt + 4) ||
+        xml.slice(lt + 4, end).includes('--') ||
+        (end > lt + 4 && xml[end - 1] === '-')
+      )
+        bad('malformed', 'A comment is not well formed.');
       pos = textFrom = end + 3;
     } else if (xml.startsWith('<![CDATA[', lt)) {
       const end = xml.indexOf(']]>', lt + 9);
@@ -160,7 +178,7 @@ export function parseJunitReport(xml: string): JunitReport {
         const time = Number.parseFloat(a.get('time') ?? '');
         for (const suite of suites) suite.total += 1;
         open = {
-          name: clean(a.get('name') ?? a.get('classname') ?? ''),
+          name: exactName(a.get('name') ?? a.get('classname') ?? ''),
           status: 'passed',
           message: '',
           ...(Number.isFinite(time) && time >= 0

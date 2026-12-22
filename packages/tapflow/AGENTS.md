@@ -22,22 +22,32 @@ flowctl can test mobile apps: upload a build, run Tapflow flow files headless, r
   `AbortSignal.timeout`, not timers, so the sleep gate stays untouched. POSIX only (`unsupported_platform` on
   win32). A detached child outlives a dead caller unless `signal` is wired to its SIGINT/SIGTERM handler.
 - **Paths and trust.** `junitPath` (`.xml`) and `artifactsDir` resolve inside `reportDir` (`resolveRunPaths`:
-  lexical check, `realpath` of the nearest parent, `lstat` on the target; only a regular file is deleted).
+  lexical check, then `lstat` on every component: no symlink, no `.git`, no overlap of the two; `reportDir`
+  is never `/` or the home directory and must be caller-owned and fresh, because Tapflow writes inside
+  `artifactsDir`; only a regular file is deleted, a hard link is unlinked). The result carries the resolved
+  absolute `junitPath` and `artifactsDir`. A grandchild that calls `setsid` escapes the group kill.
   `relayUrl`, `tapflowBin`, `reportDir`, `device` come from the trusted invoker, not unvetted repo config.
   Files read are opened with `openRegularFile` (`lstat`, then `O_NONBLOCK|O_NOFOLLOW`, `fstat`): a FIFO or link
   never blocks or is followed.
-- **Process supervision** lives in `supervise.ts`: exit kills the group, pipes get `killGraceMs` to close,
+- **Process supervision** lives in `supervise.ts`: exit kills the group, pipes get `drainMs` (separate from `killGraceMs`) to close,
   a late `error` or a timeout/abort after the exit still settles; only pids above 1 other than our own are
   ever negated.
-- **Text hygiene.** `cleanText` first, `redact` second, everywhere (a secret interleaved with control
-  characters must not hide). Tails mask lazily at read time (a million one-byte chunks stay cheap).
+- **Text hygiene.** `redact` masks the raw text first and the cleaned text second (a CSI in front of a token
+  must not eat its head); white space, control characters and combining marks between token characters are
+  ignored, and every 8-character window of every spelling is masked. A token with control characters is
+  refused. Text from libraries goes through `safeReason`. Tails are kept raw, masked at read time and passed
+  through `neutralizeTail` (lines starting `::` or `##` get a visible marker); a consumer that prints other
+  run text to CI must do the same. `summarize` masks the run's token (via `runFlows`' result object) and any
+  `secrets` in every string.
+- **Report names are exact.** A testcase name that cleaning or trimming would change makes the report
+  `malformed`; `expectedFlows` is matched against `passed` testcases only, one testcase per entry.
 - **Stale reports.** `runFlows` deletes `junitPath` before spawning; `readJunitFile` bounds the read at 512 KB.
 - **Parsing untrusted XML.** `parseJunitReport` is a hand-written single-pass scanner: `indexOf` for
   terminators, character loops for attributes and references, no regular expression over the document, tags
-  capped at 8 KB and 64 attributes, input at 512 KB that refuses DOCTYPE and entity declarations outside comments and CDATA. Keep it that way; do not add an XML library without an ADR.
+  capped at 8 KB outside quotes, 64 KB per value and 64 attributes, comments must be well formed, input at 512 KB that refuses DOCTYPE and entity declarations outside comments and CDATA. Keep it that way; do not add an XML library without an ADR.
 - **Tests** use a fake HTTP relay (`upload.test.ts`), an injected `spawnImpl`, and one fake `tapflow`
   executable (`test/fake-tapflow.ts`). No real Tapflow, simulator or network.
 
 ## Repo-map row (for the root AGENTS.md, added by the CLI change)
 
-| `packages/tapflow` (`@flowctl/tapflow`, no bin) | `uploadBuild`, `runFlows`, `childEnv`, `parseJunit`, `summarize` for Tapflow mobile runs | `src/index.ts` | nothing (npm deps: none) |
+| `packages/tapflow` (`@flowctl/tapflow`, no bin) | `uploadBuild`, `runFlows`, `childEnv`, `parseJunit`, `summarize`, `flowNameOf`, `cleanText`, `redact`, `neutralizeTail` for Tapflow mobile runs | `src/index.ts` | nothing (npm deps: none) |

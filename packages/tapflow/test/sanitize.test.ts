@@ -64,17 +64,17 @@ describe('Tail', () => {
     const tail = new Tail(TOKEN);
     tail.push('line one\n::error::forged\u001b[2K\r\n');
     tail.end();
-    expect(tail.value()).toBe('line one\n::error::forged\n');
+    expect(tail.value()).toBe('line one\n\u2502 ::error::forged\n');
   });
 
-  it('masks only the first part of a token split between two streams', () => {
+  it('masks the part of a token in each stream that is at least 8 characters, not a shorter rest', () => {
     const out = new Tail(TOKEN);
     const err = new Tail(TOKEN);
-    out.push(TOKEN.slice(0, 10));
-    err.push(TOKEN.slice(10));
+    out.push(TOKEN.slice(0, 14));
+    err.push(TOKEN.slice(14));
     out.end();
     err.end();
     expect(out.value()).toBe('***');
-    expect(err.value()).toBe(TOKEN.slice(10));
+    expect(err.value()).toBe(TOKEN.slice(14));
   });
 });

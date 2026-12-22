@@ -1,5 +1,6 @@
-import { lstat, realpath, rm } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { lstat, realpath, rm, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { TapflowRunError } from './errors.js';
 import type { RunOptions } from './run-args.js';
 
@@ -20,23 +21,9 @@ const within = (base: string, target: string, strict: boolean): boolean => {
   return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 };
 
-async function nearestReal(path: string): Promise<string> {
-  let current = path;
-  for (;;) {
-    try {
-      return await realpath(current);
-    } catch {
-      const parent = dirname(current);
-      if (parent === current)
-        return refuse('A report path has no existing parent.');
-      current = parent;
-    }
-  }
-}
-
 async function exists(
   path: string,
-): Promise<ReturnType<typeof lstat> | undefined> {
+): Promise<Awaited<ReturnType<typeof lstat>> | undefined> {
   try {
     return await lstat(path);
   } catch (error) {
@@ -46,59 +33,89 @@ async function exists(
   }
 }
 
-async function contain(
+/**
+ * Walks `target` below `base` one component at a time with `lstat`: no component may be a symbolic link,
+ * none may be named `.git`, every directory on the way must be a directory, and the last one, when it exists,
+ * must be of the wanted kind. A missing component ends the walk (the rest is created by the run).
+ */
+async function walk(
   base: string,
-  realBase: string,
-  given: string,
+  target: string,
   what: string,
+  want: 'file' | 'dir',
 ): Promise<string> {
-  const target = resolve(base, given);
   if (!within(base, target, true))
     return refuse(`${what} must be inside the report directory.`);
-  const parent = await nearestReal(dirname(target));
-  if (!within(realBase, parent, false))
-    return refuse(
-      `${what} resolves outside the report directory through a link.`,
-    );
+  const parts = relative(base, target).split(sep);
+  if (parts.some((part) => part.toLowerCase() === '.git'))
+    return refuse(`${what} must not go through a .git directory.`);
+  let current = base;
+  for (const [index, part] of parts.entries()) {
+    current = join(current, part);
+    const info = await exists(current);
+    if (info === undefined) return target;
+    if (info.isSymbolicLink())
+      return refuse(`${what} goes through a symbolic link.`);
+    const last = index === parts.length - 1;
+    if (!last && !info.isDirectory())
+      return refuse(`${what} goes through something that is not a directory.`);
+    if (last && want === 'file' && !info.isFile())
+      return refuse(`${what} exists and is not a regular file.`);
+    if (last && want === 'dir' && !info.isDirectory())
+      return refuse(`${what} exists and is not a real directory.`);
+  }
   return target;
+}
+
+async function checkBase(reportDir: string): Promise<string> {
+  let real: string;
+  try {
+    real = await realpath(reportDir);
+    if (!(await stat(real)).isDirectory()) throw new Error('not a directory');
+  } catch {
+    return refuse('The report directory does not exist or is not a directory.');
+  }
+  const home = await realpath(homedir()).catch(() => homedir());
+  if (dirname(real) === real || real === home || reportDir === home)
+    return refuse(
+      'The report directory must not be the filesystem root or the home directory; use a directory made for this run.',
+    );
+  return real;
 }
 
 /**
  * Resolves and checks where a run may write.
  *
- * @remarks `junitPath` must resolve strictly inside `reportDir` (default `cwd`, else the working directory)
- * and end in `.xml`; `artifactsDir` must resolve strictly inside it too. The nearest existing parent of each
- * is resolved with `realpath` and must stay inside the real report directory, so a symbolic link in the path
- * cannot lead out. An existing `junitPath` must be a regular file and not a link; an existing `artifactsDir`
- * a real directory. A race between this check and the spawn is not closed: the report directory is expected
- * to be one the caller owns.
+ * @remarks `reportDir` (default `cwd`, else the working directory) must be an existing directory that is not
+ * the filesystem root or the home directory. It must be a directory the caller owns and that is empty or
+ * fresh for this run: Tapflow writes inside `artifactsDir`, so anything planted there before the run is
+ * under its hand. `junitPath` (must end in `.xml`) and `artifactsDir` must resolve strictly inside it. Every
+ * component of each path below `reportDir` is inspected with `lstat`: a symbolic link (dangling or not), a
+ * `.git` component, a non-directory in the middle, an existing `junitPath` that is not a regular file and an
+ * existing `artifactsDir` that is not a real directory are all refused. `artifactsDir` may not equal, contain
+ * or lie inside `junitPath`. A race between this check and the spawn is not closed.
  * @throws {TapflowRunError} `invalid_input`.
  */
 export async function resolveRunPaths(options: RunOptions): Promise<RunPaths> {
   const reportDir = resolve(options.reportDir ?? options.cwd ?? '.');
-  let realBase: string;
-  try {
-    realBase = await realpath(reportDir);
-  } catch {
-    return refuse('The report directory does not exist.');
-  }
-  const base = reportDir;
+  await checkBase(reportDir);
   if (!options.junitPath.endsWith('.xml'))
     return refuse('junitPath must end in .xml.');
-  const junit = await contain(base, realBase, options.junitPath, 'junitPath');
-  const info = await exists(junit);
-  if (info !== undefined && (info.isSymbolicLink() || !info.isFile()))
-    return refuse('junitPath exists and is not a regular file.');
-  if (options.artifactsDir === undefined) return { reportDir, junit };
-  const artifacts = await contain(
-    base,
-    realBase,
-    options.artifactsDir,
-    'artifactsDir',
+  const junit = await walk(
+    reportDir,
+    resolve(reportDir, options.junitPath),
+    'junitPath',
+    'file',
   );
-  const dir = await exists(artifacts);
-  if (dir !== undefined && (dir.isSymbolicLink() || !dir.isDirectory()))
-    return refuse('artifactsDir exists and is not a real directory.');
+  if (options.artifactsDir === undefined) return { reportDir, junit };
+  const artifacts = await walk(
+    reportDir,
+    resolve(reportDir, options.artifactsDir),
+    'artifactsDir',
+    'dir',
+  );
+  if (within(junit, artifacts, false) || within(artifacts, junit, false))
+    return refuse('artifactsDir and junitPath must not overlap.');
   return { reportDir, junit, artifacts };
 }
 

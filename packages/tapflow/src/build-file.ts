@@ -1,6 +1,7 @@
 import { openAsBlob } from 'node:fs';
 import { lstat } from 'node:fs/promises';
 import { basename } from 'node:path';
+import { cleanText } from './clean-text.js';
 import { TapflowUploadError } from './errors.js';
 import { openRegularFile } from './safe-file.js';
 
@@ -23,9 +24,19 @@ export function assertBuildFile(file: string): void {
   if (!EXTENSIONS.some((ext) => name.endsWith(ext)))
     throw new TapflowUploadError(
       'unsupported_file',
-      `Unsupported build file ${basename(file)}. Use an iOS simulator .app.zip or .tar.gz, or an Android .apk.`,
+      `Unsupported build file ${displayName(file)}. Use an iOS simulator .app.zip or .tar.gz, or an Android .apk.`,
     );
 }
+
+const displayName = (file: string): string => cleanText(basename(file));
+
+const stopIfAborted = (signal: AbortSignal | undefined): void => {
+  if (signal?.aborted === true)
+    throw new TapflowUploadError(
+      'timeout',
+      'The upload did not finish in time; check the relay or raise the timeout.',
+    );
+};
 
 const refuse = (message: string): never => {
   throw new TapflowUploadError('invalid_input', message);
@@ -40,8 +51,11 @@ const refuse = (message: string): never => {
  * the check and the upload is refused. A symbolic link in a parent directory is not detected. POSIX only:
  * `uploadBuild` refuses Windows.
  */
-export async function openBuild(file: string): Promise<Blob> {
-  const name = basename(file);
+export async function openBuild(
+  file: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const name = displayName(file);
   const opened = await openRegularFile(file);
   if (opened.status === 'missing')
     return refuse(`Build file ${name} was not found.`);
@@ -49,12 +63,15 @@ export async function openBuild(file: string): Promise<Blob> {
     return refuse(
       opened.reason === 'symlink'
         ? `Build file ${name} is a symbolic link; pass the real file path.`
-        : opened.reason === 'changed'
-          ? `Build file ${name} changed while it was being prepared.`
-          : `Build file ${name} is not a regular file that can be opened.`,
+        : opened.reason === 'hardlinked'
+          ? `Build file ${name} has more than one hard link; pass a file that is not shared.`
+          : opened.reason === 'changed'
+            ? `Build file ${name} changed while it was being prepared.`
+            : `Build file ${name} is not a regular file that can be opened.`,
     );
   const { handle, size, dev, ino } = opened;
   try {
+    stopIfAborted(signal);
     if (size === 0) return refuse(`Build file ${name} is empty.`);
     if (size > MAX_BUILD_BYTES)
       throw new TapflowUploadError(
@@ -63,6 +80,7 @@ export async function openBuild(file: string): Promise<Blob> {
       );
     const blob = await openAsBlob(file);
     const after = await lstat(file);
+    stopIfAborted(signal);
     if (after.ino !== ino || after.dev !== dev || blob.size !== size)
       return refuse(`Build file ${name} changed while it was being prepared.`);
     return blob;

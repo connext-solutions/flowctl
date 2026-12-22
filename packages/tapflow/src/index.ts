@@ -11,13 +11,16 @@ export type {
   JunitReport,
 } from './junit-types.js';
 export { cleanText } from './clean-text.js';
-export { redact, relayAddress } from './relay.js';
+export { redact, safeReason } from './redact.js';
+export { relayAddress } from './relay.js';
+export { neutralizeTail } from './tail.js';
 export type { RelayAddress } from './relay.js';
 export { runFlows, DRAIN_MS, KILL_GRACE_MS } from './run.js';
 export { buildArgs, outcomeOfExit } from './run-args.js';
 export type { RunOptions, RunOutcome } from './run-args.js';
 export type { ChildLike, RunResult, SpawnArgs, SpawnFn } from './run.js';
 export { flowNameOf, readJunit, summarize } from './summarize.js';
+export type { ExpectedFlow } from './expected.js';
 export type {
   JunitState,
   SummarizeOptions,

@@ -84,9 +84,9 @@ describe('parseJunit', () => {
   it('strips control characters and cuts long messages', () => {
     const long = 'x'.repeat(2000);
     const [flow] = parseJunit(
-      suite(`<testcase name="a&#7;b"><failure message="${long}"/></testcase>`),
+      suite(`<testcase name="ab"><failure message="a&#7;${long}"/></testcase>`),
     );
-    expect(flow?.name).toBe('ab');
+    expect(flow?.message?.startsWith('axx')).toBe(true);
     expect(flow?.message?.length).toBeLessThan(510);
   });
 

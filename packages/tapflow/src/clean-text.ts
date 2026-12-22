@@ -4,7 +4,8 @@ export type CleanOptions = {
   readonly keepLayout?: boolean;
 };
 
-function isInvisible(code: number): boolean {
+/** True for a character that {@link cleanText} removes: C0, DEL, C1, bidi, zero-width and separators. */
+export function isInvisible(code: number): boolean {
   return (
     code < 0x20 ||
     (code >= 0x7f && code <= 0x9f) ||

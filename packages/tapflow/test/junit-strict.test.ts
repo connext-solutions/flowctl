@@ -61,8 +61,14 @@ describe('attribute scanner performance', () => {
     expect(timed(xml)).toBeLessThan(300);
   });
 
-  it('limits tags to 8 KB and 64 attributes', () => {
-    expect(kind(wrap(`<testcase name="${'x'.repeat(9000)}"/>`))).toBe(
+  it('limits a tag to 8 KB outside quotes, a value to 64 KB and 64 attributes', () => {
+    expect(kind(wrap(`<testcase name="a" ${'z'.repeat(9000)}/>`))).toBe(
+      'malformed',
+    );
+    expect(kind(wrap(`<testcase name="a"${' '.repeat(9000)}/>`))).toBe(
+      'malformed',
+    );
+    expect(kind(wrap(`<testcase name="${'x'.repeat(70_000)}"/>`))).toBe(
       'malformed',
     );
     const many = Array.from({ length: 65 }, (_v, i) => `a${i}="1"`).join(' ');
@@ -168,10 +174,9 @@ describe('a forged report cannot change the verdict', () => {
 describe('text in a report is cleaned', () => {
   it('drops newlines, C1 controls and bidi overrides from names and messages', () => {
     const xml = wrap(
-      '<testcase name="a&#10;::error::x&#x9b;&#x202e;b"><failure message="m&#13;&#10;::warning::y"/></testcase>',
+      '<testcase name="a"><failure message="m&#13;&#10;::warn&#x9b;&#x202e;ing::y"/></testcase>',
     );
     const [flow] = parseJunitReport(xml).flows;
-    expect(flow?.name).toBe('a::error::xb');
     expect(flow?.message).toBe('m::warning::y');
   });
 });

@@ -1,4 +1,3 @@
-import { cleanText, type CleanOptions } from './clean-text.js';
 import { TapflowUploadError, TapflowRunError } from './errors.js';
 
 /** Both forms of one relay address: Tapflow's CLI takes the WebSocket form, the build API the HTTP form. */
@@ -30,62 +29,14 @@ export function isTimerMs(value: unknown): value is number {
 /** Build ids and the like: a safe, short token that cannot be read as an option. */
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 
-/** The spellings of a secret that a log line may carry: raw, URL-encoded, JSON-escaped, base64 and hex. */
-export function secretForms(secret: string): string[] {
-  if (secret === '') return [];
-  const base64 = Buffer.from(secret).toString('base64');
-  const hex = Buffer.from(secret).toString('hex');
-  const forms = new Set([
-    secret,
-    encodeURIComponent(secret),
-    JSON.stringify(secret).slice(1, -1),
-    base64,
-    base64.replace(/=+$/, ''),
-    base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
-    hex,
-    hex.toUpperCase(),
-  ]);
-  return [...forms].filter((form) => form !== '');
+/** True when `token` can be used: not empty and free of control characters (C0, DEL, C1). */
+export function isUsableToken(token: string): boolean {
+  return token !== '' && !/\p{Cc}/u.test(token);
 }
 
-const MIN_PREFIX = 6;
-
-function maskForm(text: string, form: string): string {
-  const min = Math.min(MIN_PREFIX, form.length);
-  const head = form.slice(0, min);
-  let at = text.indexOf(head);
-  if (at === -1) return text;
-  let out = '';
-  let from = 0;
-  while (at !== -1) {
-    out += `${text.slice(from, at)}***`;
-    let j = min;
-    while (j < form.length && text[at + j] === form[j]) j += 1;
-    from = at + j;
-    at = text.indexOf(head, from);
-  }
-  return out + text.slice(from);
-}
-
-/**
- * Masks the secret in `text` with `***`: every form of {@link secretForms}, and every run that starts with at
- * least the first 6 characters of a form (a truncated token) wherever it occurs, extended as far as it keeps
- * matching.
- *
- * @remarks The text is first passed through `cleanText`, so control characters, ANSI sequences and zero-width
- * characters interleaved into the token cannot hide it. Linear per form. Base64 matches only at the start of
- * an encoded value; a base64 string that embeds the secret at another byte offset is not recognised. A suffix
- * of the token on its own is not masked.
- */
-export function redact(
-  text: string,
-  secret: string,
-  options: CleanOptions = {},
-): string {
-  let out = cleanText(text, options);
-  for (const form of secretForms(secret)) out = maskForm(out, form);
-  return out;
-}
+/** Message of every error that refuses a token; it never echoes the token. */
+export const TOKEN_REFUSED =
+  'The Tapflow token is empty or holds control characters; pass it exactly as issued.';
 
 /**
  * Parses a relay URL into its HTTP and WebSocket forms.
