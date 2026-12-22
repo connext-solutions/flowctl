@@ -2,7 +2,7 @@ import { assertCanWrite } from './admin.js';
 import { productionHosts, trustedEnv, type TrustedEnv } from './envs.js';
 import { TrustError } from './errors.js';
 import { isOrigin } from './init.js';
-import { canonicalOrigin, isPrivateHost } from '../foundation/index.js';
+import { isPrivateHost, originKey } from '../foundation/index.js';
 import type { OwnerKey } from './owner-key.js';
 import { TrustStore } from './store.js';
 import { trustedTapflow } from './tapflow.js';
@@ -63,7 +63,7 @@ export function checkEnvOrigin(
     );
   if (
     trustedTapflow(store)?.grants.some(
-      (g) => g.origin === canonicalOrigin(canonical),
+      (g) => originKey(g.origin) === originKey(canonical),
     ) === true
   )
     throw invalid(

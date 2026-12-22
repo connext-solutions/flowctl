@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCli } from '../src/main.js';
-import { isWellKnownSecretName, tapflowScreen } from '../src/trust-tapflow.js';
+import { tapflowScreen } from '../src/trust-tapflow.js';
 import { confirmNonce, type Tty } from '../src/trust-tty.js';
 
 describe('trust prompts are escape-safe (ADR 0025 section 3)', () => {
@@ -46,25 +46,6 @@ describe('the Tapflow consent screen', () => {
     );
     expect(screen).not.toContain('\u001b');
     expect(screen).not.toContain('WARNING');
-  });
-
-  it.each([
-    'AWS_SECRET_ACCESS_KEY',
-    'AWS_SESSION_TOKEN',
-    'GITHUB_TOKEN',
-    'NPM_TOKEN',
-    'ANTHROPIC_API_KEY',
-    'OPENAI_API_KEY',
-    'MY_SECRET_ACCESS_KEY',
-  ])('warns loudly for %s', (tokenEnv) => {
-    expect(isWellKnownSecretName(tokenEnv)).toBe(true);
-    expect(
-      tapflowScreen(undefined, { grants: [grant] }, { ...add, tokenEnv }),
-    ).toContain(`WARNING: ${tokenEnv} usually holds`);
-  });
-
-  it('does not warn for an ordinary token name', () => {
-    expect(isWellKnownSecretName('TAPFLOW_TOKEN')).toBe(false);
   });
 });
 

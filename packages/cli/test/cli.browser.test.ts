@@ -230,23 +230,26 @@ describe('flowctl trust (ADR 0021, ADR 0025)', () => {
   });
 
   it.each([
-    ['default-env', 'nope'],
-    ['language', 'Vietnamese'],
-    ['locale', 'vi_VN'],
-    ['production-origin', 'https://erp.example.com/x'],
-    ['production-origin', 'https://erp.example.com'],
-    ['tapflow', 'local', 'http://h:1/x', 'TOKEN'],
-  ])('trust add %j exits 3 with tty_required first (T1.0)', async (...args) => {
-    expect(await cli(['trust', 'add', ...args, '--config', configFile])).toBe(
-      3,
-    );
-    expect(err.join('')).toContain('tty_required');
-  });
+    [['default-env', 'nope'], 'is not classed'],
+    [['language', 'Vietnamese'], 'not a language code'],
+    [['locale', 'vi_VN'], 'not a locale'],
+    [['production-origin', 'https://erp.example.com/x'], 'not an origin'],
+    [['production-origin', 'https://erp.example.com'], 'tty_required'],
+    [['tapflow', 'local', 'http://h:1/x', 'TAPFLOW_TOKEN'], 'tty_required'],
+  ])(
+    'trust add %j exits 3 with %s before any prompt (T1.0)',
+    async (args, says) => {
+      expect(await cli(['trust', 'add', ...args, '--config', configFile])).toBe(
+        3,
+      );
+      expect(err.join('')).toContain(says);
+    },
+  );
 
   it.each([
     [['employee', 'QA_PASSWORD', 'secret'], 'tty_required'],
-    [['nobody', 'QA_PASSWORD', 'secret'], 'tty_required'],
-    [['employee', 'QA_PASSWORD', 'token'], 'tty_required'],
+    [['nobody', 'QA_PASSWORD', 'secret'], 'no profile "nobody"'],
+    [['employee', 'QA_PASSWORD', 'token'], 'secret or username'],
   ])(
     'trust add profile %j exits 3 with %s and changes nothing (T1.14)',
     async (args, says) => {

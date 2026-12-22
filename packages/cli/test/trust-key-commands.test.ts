@@ -48,7 +48,10 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const run = (argv: string[]): Promise<number> =>
-  runCli([...argv, '--config', file], { openStore: () => store });
+  runCli([...argv, '--config', file], {
+    openStore: () => store,
+    skipTtyCheck: true,
+  });
 const outside = (): string => mkdtempSync(join(tmpdir(), 'flowctl-cli-out-'));
 const NEW = [
   'trust',

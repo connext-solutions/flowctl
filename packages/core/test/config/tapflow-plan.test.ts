@@ -45,10 +45,13 @@ describe('planTapflow refusals (ADR 0051)', () => {
       'constructor',
       'toString',
       'tapflow_token',
+      'GITHUB_TOKEN',
+      'MY_RELAY_AUTH',
+      'AWS_PROFILE',
       '*',
     ])
       expect(plan(s, { tokenEnv: t }).message, t).toContain(
-        'not an exact variable name',
+        'not a Tapflow token variable',
       );
   });
 
@@ -90,7 +93,7 @@ describe('planTapflow refusals (ADR 0051)', () => {
       planTapflow(s, {
         env: 'local',
         relay: 'ws://[::ffff:c0a8:114]:4000',
-        tokenEnv: 'T',
+        tokenEnv: 'TAPFLOW_T',
       }),
     ).not.toThrow();
     expect(plan(s, { relay: 'ws://[::ffff:808:808]:4000' }).message).toContain(
@@ -103,11 +106,15 @@ describe('planTapflow refusals (ADR 0051)', () => {
       planTapflow(s, {
         env: 'local',
         relay: 'wss://relay.example.com',
-        tokenEnv: 'T',
+        tokenEnv: 'TAPFLOW_T',
       }),
     ).not.toThrow();
     expect(() =>
-      planTapflow(s, { env: 'local', relay: 'ws://[::1]:4000', tokenEnv: 'T' }),
+      planTapflow(s, {
+        env: 'local',
+        relay: 'ws://[::1]:4000',
+        tokenEnv: 'TAPFLOW_T',
+      }),
     ).not.toThrow();
   });
 
@@ -176,11 +183,11 @@ describe('one variable, one purpose (ADR 0051)', () => {
     const { s } = setup();
     addSystem1(s, key(), {
       host: 'api.typesafe.ai:443',
-      apiKeyEnv: 'TypeSafe_Key',
+      apiKeyEnv: 'Tapflow_Key',
       envs: ['local'],
     });
     const withS1 = TrustStore.open(s.dir);
-    expect(plan(withS1, { tokenEnv: 'TYPESAFE_KEY' }).message).toContain(
+    expect(plan(withS1, { tokenEnv: 'TAPFLOW_KEY' }).message).toContain(
       'System 1 key variable',
     );
     const g = grant(withS1, 'local');
@@ -283,7 +290,7 @@ describe('test and ci stores', () => {
       planTapflow(t, {
         env: 'local',
         relay: 'ws://127.0.0.1:4000',
-        tokenEnv: 'T',
+        tokenEnv: 'TAPFLOW_T',
       }),
     ).not.toThrow();
   });

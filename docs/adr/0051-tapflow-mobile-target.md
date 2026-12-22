@@ -35,16 +35,17 @@ never released in an earlier shape, so no migration exists and an older pre-rele
      backslash, whitespace, hidden character or port 0; at most 256 characters). Refused hosts: an empty or `-` label,
      `0.0.0.0/8`, `169.254.0.0/16`, multicast and reserved `224.0.0.0/3`, `[::]`, any IPv6 literal that embeds an IPv4
      address (`[::a00:5]`), NAT64 `64:ff9b::/96`, 6to4 `2002::/16`, SIIT `::ffff:0:0:0/96`, link-local `fe80::/10`, unique-
-     local `fc00::/7` and multicast `ff00::/8`. Only `[::1]` of the `::` forms stays. An IPv4-mapped literal
+     local `fc00::/7`, multicast `ff00::/8`, site-local `fec0::/10`, discard `100::/64`, Teredo `2001::/32` and
+     documentation `2001:db8::/32`. Only `[::1]` of the `::` forms stays. An IPv4-mapped literal
      (`[::ffff:a00:5]`) is rewritten to dotted IPv4 and compared as IPv4.
-   - `tokenEnv`: `/^[A-Z][A-Z0-9_]{0,127}$/`, which also keeps every object-prototype key out.
+   - `tokenEnv`: `/^TAPFLOW_[A-Z0-9_]{1,119}$/`: the prefix is required (an allowlist, so a variable of another service can never be named), and the shape keeps every object-prototype key out.
    - `device`: `/^[A-Za-z0-9][A-Za-z0-9._ :()-]{0,127}$/`, so it never starts with `-`.
    - `build`: `path` and `platform` (`ios` or `android`). The path is relative to the config and ends in `.app.zip`,
      `.tar.gz`, `.tgz` or `.apk` (not `.ipa`: Tapflow refuses device builds). No segment starts with a dot, so `.env`,
      `.git/config` and `.ssh` are out; no `..`, wildcard, absolute path, backslash, drive letter or leading `-`, none of
      `{ } [ ] ( ) ! : " < > |`, and no segment ends in `.` or a space.
-   - `flows`: at most 64 globs with the same rules, except that `*` and `?` are allowed inside a name and `**` is
-     allowed only as a whole segment (at most twice; `a**b` is refused). No segment starts with a dot, with one
+   - `flows`: at most 64 globs with the same rules, except that `*` is allowed inside a name (at most 3 per name; `?` is
+     refused) and `**` is allowed only as a whole segment (at most twice; `a**b` is refused). No segment starts with a dot, with one
      exception: the first segment may be exactly `.tapflow` or `.maestro`, the folders those tools use. `.env*`,
      `.aws/*`, `.git/x.yaml` and `a/.hidden/x.yaml` stay out. The last segment is a `.yaml` or `.yml` file name, so
      `*`, `**` and `*.*` are refused. A wildcard never matches a dot-leading name, so `.tapflow` is reached only when
@@ -53,8 +54,7 @@ never released in an earlier shape, so no migration exists and an older pre-rele
      separator characters, private-use, unassigned and default-ignorable code points (variation selectors, tag characters),
      and any space but U+0020 (one shared character class, also used to escape terminal output). Paths and globs are
      normalised to NFC after the length cap; the relay URL is refused, not normalised, when it holds such a character or
-     is not NFC. Every list entry is length-capped before it is inspected: `allowedEnvs` entries and `flows` globs are
-     checked one by one under their own caps.
+     is not NFC. `allowedEnvs` entries are capped at 64 characters by the same step that checks their shape.
    - `allowedEnvs`: at most 16 env names (default `local` and `staging`).
 2. **Grants are tuples.** A new owner-signed scalar section `tapflow` in `trust.json` holds
    `grants: [{ envName, origin, tokenEnv }]`. The field is `envName` because `scripts/env-reads.mjs` flags an `env` key
@@ -63,8 +63,11 @@ never released in an earlier shape, so no migration exists and an older pre-rele
    together. A relay may serve several envs; a token variable is usable only with the relays it was paired with, and
    may be granted to several relays, among which the repo picks; an env is usable only with its own grants. The section
    is optional, so the store version stays `1`; rotation re-signs it and `trust export --for-ci` copies it. It is granted
-   with `flowctl trust add tapflow <env> <relay> <TOKEN_ENV>`, interactive like `trust add system1`: the terminal is
-   opened before anything else is checked, the owner is shown the whole plan, and nothing is written if the store changed
+   with `flowctl trust add tapflow <env> <relay> <TOKEN_ENV>`, interactive like `trust add system1`: every command marked
+   `interactive` in `COMMANDS` (all `trust add *`, `trust key *`, `trust hook`, `trust revoke destructive`, `trust export`,
+   `trust init`) checks its own arguments (usage errors stay exit 2), then requires a terminal, and only then reads
+   the config or the store, so a piped caller learns nothing about the store. The owner is shown the grant as
+   canonical data (never the text as typed), the owner is shown the whole plan, and nothing is written if the store changed
    while they confirmed (`addTapflow` requires the plan that was shown).
 3. **Granting vets the entry.**
    - The env must be trusted and classed `local` or `shared`.
@@ -75,15 +78,15 @@ never released in an earlier shape, so no migration exists and an older pre-rele
    - Plain `http` or `ws` is accepted only for a private host: a loopback name or an IPv4 literal in `127.0.0.0/8`,
      `10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16`, or `[::1]`. A name such as `mac.local` is not private; reach
      it with `https` or `wss`.
-   - The token variable must be an exact upper-case name that no System 1 key and no profile variable of the store
-     uses, compared without case. `trust add system1` and `trust add profile` refuse a name a grant uses. A name
-     that looks like the credential of another service (`*_TOKEN`, `*_API_KEY`, `*_SECRET`, `*_SECRET_KEY`,
-     `*_PASSWORD`, `AWS_*`, `AZURE_*`, `GOOGLE_APPLICATION_CREDENTIALS`, `DATABASE_URL`, `SSH_AUTH_SOCK`,
-     `NODE_AUTH_TOKEN`) is refused unless it starts with `TAPFLOW_`; the message asks for a dedicated `TAPFLOW_*`
-     variable. The confirmation screen still warns for other well-known secret names. `addTapflow` refuses a call
+   - The token variable must start with `TAPFLOW_` (upper-case letters, digits and `_` after it) and no System 1 key and no profile variable of the store
+     uses, compared without case. `trust add system1` and `trust add profile` refuse a name a grant uses. Any other name is refused, so a variable another service uses (`GITHUB_TOKEN`, `AWS_*`) can never be sent to a relay.
+     `narrowTapflow` also refuses at use time a grant whose variable lacks the prefix and tells the owner to re-grant.
+     `addTapflow` refuses a call
      without the plan the owner was shown.
-   - The relay origin also differs from every visit and call origin of every trusted env, and `trust add origin`
-     refuses an origin that equals a grant.
+   - The relay origin also differs from every visit and call origin of every trusted env, and `trust add origin` and
+     `trust add env` refuse an origin that equals a grant. Origins compare by a key that writes every loopback host
+     (`localhost`, `localhost.`, `127.0.0.0/8`, `[::1]`) as one; the port still counts and `ws`/`http`, `wss`/`https`
+     are one scheme each. Not checked: the relay against profile `loginOrigins` and the System 1 host (known gap).
    - The confirmation screen and the nonce prompt show only the canonical grant (env, origin, token variable), never
      the text as typed.
 4. **Narrowing.** The repo can only choose among the grants. `effectiveConfig` turns Tapflow off, with a reason on
@@ -100,6 +103,9 @@ never released in an earlier shape, so no migration exists and an older pre-rele
 6. **No `target.scope`.** Other origins a run reaches are intersected with the repo's `target.scope` (ADR 0024 section 3).
    Tapflow honours only the owner's grant: the relay is not a page origin of the env, and a scope list would add a
    second way to say the same thing. Revisit if scope grows beyond page origins.
+The runner MUST use the helpers core ships for decisions 7 to 10: `tokenEnvState`, `readTokenEnv`, `openContained` and
+`matchFlows`; none of them is called by code yet.
+
 7. **Verdict (runner).** The status comes from the exit code and the JUnit file and from nothing else. Exit `0` with a
    readable JUnit that holds at least one testcase and no failure or error element is `passed`. Exit `0` with a
    failure or error element is `failed`. Exit `0` with an unreadable JUnit, or with zero testcases, is `error`: a run
@@ -108,22 +114,27 @@ never released in an earlier shape, so no migration exists and an older pre-rele
 8. **Process rules (runner).** Start `tapflow` with `spawn` and an argv array, never a shell. Do not use `--`: Tapflow's
    CLI parser (`cac`) does not treat arguments after `--` as positional. Build the child's environment from an
    allowlist the caller writes, never from a copy of `process.env`. Read the token only where it is used, with
-   `readTokenEnv(name, process.env)` from core (an own-property check that also returns nothing for a value with a
+   `readTokenEnv(name, process.env)` from core, or `tokenEnvState` to tell an unset variable from one with a control
+   character (an own-property check that also returns nothing for a value with a
    control character, so a CR or LF cannot reach a header or handshake); never put it in argv, a log, a result or
    evidence, and redact it from the child's stdout, stderr and the JUnit file before they are stored. Use only the
    canonical `relayUrl` that `resolveTapflow` returns.
 9. **File rules (runner).** The schema's checks are necessary but not sufficient.
    - `build.path` is the real path of the file if it exists, otherwise a lexically contained path under the real config
-     directory. Links are followed only while they stay inside and reach no dot-leading segment; a dangling link, a link
-     or directory as the file, and a file used as a directory are refused. The runner opens the file with `O_NOFOLLOW`,
-     `fstat`s the descriptor (a regular file, a size cap, `nlink` of 1: a hard link is not detected earlier) and
-     `realpath`s the descriptor again to confirm it is still inside the directory.
-   - `openContained` (core) and `matchFlows` (core) implement the two checks below; the runner calls them. Walking
-     is capped at 10 000 directories and 500 matches, and a larger tree is a typed `ConfigError`.
-   - `flows` come back as written. The runner expands them with `followSymbolicLinks: false` and `dot: false`,
-     applies the schema's checks (`.yaml` or `.yml`, no dot segment) to every match, `realpath`s each match and refuses
-     one outside the directory, and passes absolute real paths (or prefixes `./`) so no argv element starts with `-`;
-     it refuses any argv element that does.
+     directory. `resolveTapflow` refuses a link that leaves the directory or reaches a dot-leading segment. The runner
+     MUST then open the file with `openContained` (core): `O_NOFOLLOW` (refused where the system has none),
+     `O_NONBLOCK`, `fstat` on the descriptor (a regular file, `nlink` of 1, a size cap), and a realpath of the path
+     that is still inside the directory, has no dot-leading segment and names the same device and inode. Every
+     file-system failure is a `ConfigError` with a path relative to the config directory.
+   - `flows` come back as written. The runner MUST expand them with `matchFlows` (core): a segment-wise matcher that
+     reads each directory once (`opendir`, entry and directory budgets: 100 000 entries, 10 000 directories, 10 000
+     entries per directory, 500 files, each a typed `ConfigError`), never follows or matches a symbolic link, never
+     lets a wildcard match a dot-leading name, compares names in NFC (a decomposed name on disk matches the composed
+     glob) but returns the real on-disk path, accepts only `.yaml` or `.yml` files, counts a file once by device and
+     inode, and **skips** a match with any path segment starting with `-`. A glob that matches nothing is a
+     `ConfigError` naming the glob; when `flows` is absent the caller decides. The matcher uses no regular
+     expression built from config text (`*` is a linear two-pointer match). It returns absolute real paths, so no
+     argv element starts with `-`; the runner still refuses any argv element that does.
 10. **Network rules (runner).** Any `fetch` or HTTP call to the relay uses `redirect: 'error'` and never follows a
     redirect to another origin. A relay given by hostname depends on TLS (`https` or `wss`); `redirect: 'error'` does
     not cover DNS rebinding, so a plain `http` relay is limited to private literals by decision 3.

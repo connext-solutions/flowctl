@@ -1,5 +1,6 @@
 import {
   canonicalOrigin,
+  originKey,
   isPrivateHost,
   isTokenEnvName,
   type ParsedRelay,
@@ -89,13 +90,6 @@ export function tapflowTokenConflict(
   return undefined;
 }
 
-const SECRET_LOOKING =
-  /_TOKEN$|_API_KEY$|_SECRET(?:_KEY)?$|_PASSWORD$|^AWS_|^AZURE_|^GOOGLE_APPLICATION_CREDENTIALS$|^DATABASE_URL$|^SSH_AUTH_SOCK$|^NODE_AUTH_TOKEN$/;
-
-/** True for a variable name that looks like a credential of something else; only `TAPFLOW_*` names are exempt. */
-export const looksLikeOtherSecret = (name: string): boolean =>
-  !name.startsWith('TAPFLOW_') && SECRET_LOOKING.test(name);
-
 const canonicalHost = (host: string): string =>
   parseRelay(`https://${host}`)?.hostname ?? host;
 
@@ -119,11 +113,11 @@ export function checkTapflowRelay(
   for (const name of Object.keys(store.data.envs)) {
     const env = trustedEnv(store, name);
     if (env === undefined) continue;
-    if (canonicalOrigin(env.origin) === relay.origin)
+    if (originKey(env.origin) === originKey(relay.origin))
       return `${relay.origin} is the origin of the env "${name}"; a relay is a separate service.`;
     if (
       [...env.visitOrigins, ...env.callOrigins].some(
-        (o) => canonicalOrigin(o) === relay.origin,
+        (o) => originKey(o) === originKey(relay.origin),
       )
     )
       return `${relay.origin} is a visit or call origin of the env "${name}"; a relay is a separate service.`;
@@ -135,7 +129,7 @@ export function checkTapflowRelay(
  * Checks one addition and returns the section it would make, so the CLI can show the old and the new section before
  * the owner confirms. The env must be trusted with class `local` or `shared`, on no production host; the relay must be
  * a bare `ws`, `wss`, `http` or `https` URL that passes {@link checkTapflowRelay}, plain `http` or `ws` only to this
- * machine's network; the token variable must be an exact upper-case name that {@link tapflowTokenConflict} accepts.
+ * machine's network; the token variable must be a `TAPFLOW_*` name that {@link tapflowTokenConflict} accepts.
  *
  * @throws {TrustError} `trust_entry_invalid` for each refusal above, for a `ci` store, for a `test` store with a relay
  *   off loopback, or when the same grant is already there; `trust_tampered` for an entry that is not owner-signed.
@@ -155,11 +149,7 @@ export function planTapflow(
     );
   if (!isTokenEnvName(add.tokenEnv))
     throw invalid(
-      `"${add.tokenEnv}" is not an exact variable name: use upper-case letters, digits and _, starting with a letter.`,
-    );
-  if (looksLikeOtherSecret(add.tokenEnv))
-    throw invalid(
-      `"${add.tokenEnv}" looks like the credential of another service; create a dedicated variable named TAPFLOW_* for the Tapflow token.`,
+      `"${add.tokenEnv}" is not a Tapflow token variable: use a dedicated name that starts with TAPFLOW_ and holds upper-case letters, digits and _ (for example TAPFLOW_TOKEN). A variable another service uses is never allowed.`,
     );
   const taken = tapflowTokenConflict(store, add.tokenEnv);
   if (taken !== undefined) throw invalid(taken);

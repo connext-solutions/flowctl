@@ -26,9 +26,15 @@ export {
   writeFileNoFollow,
 } from './safe-fs.js';
 export { isPrivateHost } from './hosts.js';
-export { HIDDEN_CLASS, hasHiddenChars } from './hidden.js';
+export {
+  escapeCodePoints,
+  HIDDEN_CLASS,
+  HIDDEN_PATTERN,
+  hasHiddenChars,
+} from './hidden.js';
 export {
   canonicalOrigin,
+  originKey,
   isTokenEnvName,
   parseRelay,
   type ParsedRelay,

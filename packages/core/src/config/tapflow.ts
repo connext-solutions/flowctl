@@ -1,7 +1,12 @@
 import { lstatSync, realpathSync, type Stats } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { LoadedConfig, TrustView } from '../config.js';
-import { ConfigError, parseRelay, RunError } from '../foundation/index.js';
+import {
+  ConfigError,
+  isTokenEnvName,
+  parseRelay,
+  RunError,
+} from '../foundation/index.js';
 import { isUnder } from './tapflow-files.js';
 import {
   checkTapflowRelay,
@@ -106,6 +111,10 @@ export function narrowTapflow(
   if (paired.length === 0)
     return refuse(
       `tapflow.tokenEnv ${tf.tokenEnv} is not allowed with the relay ${relay.origin}; ask the owner to run: ${GRANT}`,
+    );
+  if (!isTokenEnvName(tf.tokenEnv))
+    return refuse(
+      `tapflow.tokenEnv ${tf.tokenEnv} is not a TAPFLOW_* variable; ask the owner to re-grant it with a dedicated TAPFLOW_* variable: ${GRANT}`,
     );
   const conflict = tapflowTokenConflict(store, tf.tokenEnv);
   if (conflict !== undefined) return refuse(`tapflow.tokenEnv: ${conflict}`);

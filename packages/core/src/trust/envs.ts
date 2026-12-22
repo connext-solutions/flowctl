@@ -1,4 +1,4 @@
-import { canonicalOrigin } from '../foundation/index.js';
+import { originKey } from '../foundation/index.js';
 import { assertCanWrite } from './admin.js';
 import { TrustError } from './errors.js';
 import {
@@ -158,7 +158,7 @@ export function addTrustedEnv(
     );
   if (
     trustedTapflow(fresh)?.grants.some(
-      (g) => g.origin === canonicalOrigin(env.origin),
+      (g) => originKey(g.origin) === originKey(env.origin),
     )
   )
     throw new TrustError(

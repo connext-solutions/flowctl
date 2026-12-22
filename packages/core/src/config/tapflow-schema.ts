@@ -10,6 +10,8 @@ const MAX_FLOWS = 64;
 const MAX_PATH_LENGTH = 256;
 const MAX_NAME_LENGTH = 128;
 const MAX_DOUBLE_STAR = 2;
+const MAX_STARS = 3;
+const stars = (seg: string): number => seg.split('*').length - 1;
 const ARTIFACT = /\.(?:app\.zip|tar\.gz|tgz|apk)$/i;
 const FLOW_FILE = /^[^/]+\.ya?ml$/i;
 const TOOL_DIRS: ReadonlySet<string> = new Set(['.tapflow', '.maestro']);
@@ -17,7 +19,7 @@ const TOOL_DIRS: ReadonlySet<string> = new Set(['.tapflow', '.maestro']);
 /**
  * True for a path that stays under the config's directory by its text: relative, no `..` segment, no hidden character,
  * backslash, drive letter or `{ } [ ] ( ) ! : " < > |`, no segment that ends in `.` or a space, and not starting with
- * `-` (so it can never read as an option). `glob` also allows `*` and `?` inside a name and `**` as a whole segment (at
+ * `-` (so it can never read as an option). `glob` also allows `*` inside a name (never `?`) and `**` as a whole segment (at
  * most twice), never joined to other characters.
  */
 export const isContainedPath = (p: string, glob = false): boolean => {
@@ -29,7 +31,7 @@ export const isContainedPath = (p: string, glob = false): boolean => {
     !p.startsWith('/') &&
     !p.startsWith('-') &&
     !/^[A-Za-z]:/.test(p) &&
-    !(glob ? /[\\{}[\]()!:"<>|]/ : /[\\{}[\]()!:"<>|*?]/).test(p) &&
+    !(glob ? /[\\{}[\]()!:"<>|?]/ : /[\\{}[\]()!:"<>|*?]/).test(p) &&
     segs.every(
       (seg) => !/[. ]$/.test(seg) && (!seg.includes('**') || seg === '**'),
     ) &&
@@ -63,8 +65,9 @@ const FlowGlob = z
           isContainedPath(p, true) &&
           hasNoDotSegment(p, true) &&
           FLOW_FILE.test(p.split('/').at(-1) ?? '') &&
-          p.split('/').at(-1) !== '**',
-        'use a relative path to a .yaml or .yml file, without .., a leading -, a dot-leading segment (only .tapflow or .maestro first), or any of \\ { } [ ] ( ) ! : " < > |; * and ? only inside a name, ** only as a whole segment',
+          p.split('/').at(-1) !== '**' &&
+          p.split('/').every((seg) => seg === '**' || stars(seg) <= MAX_STARS),
+        'use a relative path to a .yaml or .yml file, without .., a leading -, a dot-leading segment (only .tapflow or .maestro first), or any of \\ { } [ ] ( ) ! : " < > |; at most 3 * in a name (no ?), ** only as a whole segment',
       ),
   );
 

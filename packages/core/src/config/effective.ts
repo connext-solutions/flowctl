@@ -129,7 +129,11 @@ export function effectiveConfig(
       tapflowIn === undefined
         ? undefined
         : narrowTapflow(tapflowIn, classes, store, view, warnings, cfg.root);
-    if (system1 !== undefined && isTapflowToken(store, system1.apiKeyEnv))
+    if (
+      system1 !== undefined &&
+      view.system1Refused === undefined &&
+      isTapflowToken(store, system1.apiKeyEnv)
+    )
       view.system1Refused =
         'system1.apiKeyEnv names a variable the trust store reserves for another service; use another variable.';
     const narrowed = narrowTarget(

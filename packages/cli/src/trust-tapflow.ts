@@ -25,27 +25,16 @@ const isIn = (
 ): boolean =>
   s?.grants.some((x) => JSON.stringify(x) === JSON.stringify(g)) === true;
 
-const WELL_KNOWN_SECRET =
-  /^(?:AWS_.*|.*_SECRET_ACCESS_KEY|GITHUB_TOKEN|GH_TOKEN|NPM_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY)$/;
-
-/** True for a variable name that usually holds a cloud or API secret, not a Tapflow token. */
-export const isWellKnownSecretName = (name: string): boolean =>
-  WELL_KNOWN_SECRET.test(name);
-
 /**
- * The text the owner confirms: the grants before and after, the token variable, and a loud warning for a variable that
- * is usually a cloud or API secret.
+ * The text the owner confirms: the grants before and after, the token variable.
  */
 export function tapflowScreen(
   before: TrustedTapflow | undefined,
   after: TrustedTapflow,
   added: { origin: string; tokenEnv: string; envName: string },
 ): string {
-  const warn = isWellKnownSecretName(added.tokenEnv)
-    ? `WARNING: ${added.tokenEnv} usually holds a cloud or API secret. Its value will be sent to ${added.origin}. Use a variable that holds only the Tapflow token.\n`
-    : '';
   return displayText(
-    `\nTapflow on this machine, now:\n${show(before)}after:\n${show(after)}NEW GRANT: env ${added.envName}, relay ${added.origin}, token variable ${added.tokenEnv}\n${warn}Tapflow uploads your build and sends the value of ${added.tokenEnv} to ${added.origin}; allow only a relay you run, and a variable that holds only its token.\n`,
+    `\nTapflow on this machine, now:\n${show(before)}after:\n${show(after)}NEW GRANT: env ${added.envName}, relay ${added.origin}, token variable ${added.tokenEnv}\nTapflow uploads your build and sends the value of ${added.tokenEnv} to ${added.origin}; allow only a relay you run, and a variable that holds only its token.\n`,
   );
 }
 

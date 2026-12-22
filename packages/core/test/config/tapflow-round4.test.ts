@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { parseRelay } from '../../src/foundation/index.js';
 import {
   addEnvOrigin,
+  addTrustedEnv,
   addTapflow,
   planTapflow,
   requireTrust,
@@ -12,7 +14,7 @@ import {
   tokenEnvState,
 } from '../../src/index.js';
 import { grant, LAN, plan, repo, setup, TF } from './tapflow-fixture.js';
-import { testOwnerKey } from '../trust-fixture.js';
+import { editStore, testOwnerKey } from '../trust-fixture.js';
 
 describe('system1 key and tapflow token (M1)', () => {
   it('refuses System 1 when its key variable is a Tapflow token, with no system1 section', () => {
@@ -37,18 +39,20 @@ describe('system1 key and tapflow token (M1)', () => {
   });
 });
 
-describe('secret-looking token variables (L1)', () => {
+describe('only TAPFLOW_* token variables (B2)', () => {
   it.each([
     'GITHUB_TOKEN',
     'STRIPE_SECRET_KEY',
     'AWS_PROFILE',
     'DATABASE_URL',
-    'DB_PASSWORD',
+    'MY_RELAY_AUTH',
+    'TAPFLOW',
+    'TAPFLOW_',
   ])('refuses %s and asks for a TAPFLOW_* variable', (tokenEnv) => {
-    expect(plan(setup().s, { tokenEnv }).message).toContain('TAPFLOW_*');
+    expect(plan(setup().s, { tokenEnv }).message).toContain('TAPFLOW_');
   });
 
-  it.each(['TAPFLOW_TOKEN', 'TAPFLOW_API_TOKEN', 'MY_RELAY_AUTH'])(
+  it.each(['TAPFLOW_TOKEN', 'TAPFLOW_API_TOKEN', 'TAPFLOW_X'])(
     'allows %s',
     (tokenEnv) => {
       const { s } = setup();
@@ -57,6 +61,45 @@ describe('secret-looking token variables (L1)', () => {
       ).not.toThrow();
     },
   );
+
+  it('refuses at use time a grant whose variable is not TAPFLOW_*', () => {
+    const { s, root } = setup();
+    const g = grant(s, 'local');
+    const cfg = parseConfig(repo(TF), root);
+    editStore(g.dir, (d) => {
+      const value = {
+        grants: [
+          {
+            envName: 'local',
+            origin: 'http://192.168.1.20:4000',
+            tokenEnv: 'GITHUB_TOKEN',
+          },
+        ],
+      };
+      return {
+        ...d,
+        tapflow: {
+          ...value,
+          sig: testOwnerKey().signEntry({
+            id: 'tapflow',
+            kind: 'tapflow',
+            value,
+          }),
+        },
+      };
+    });
+    const out = effectiveConfig(
+      {
+        ...cfg,
+        tapflow: { ...cfg.tapflow, tokenEnv: 'GITHUB_TOKEN' } as never,
+      },
+      requireTrust(TrustStore.open(g.dir), {
+        projectDir: cfg.root,
+        flowsDir: cfg.flowsPath,
+      }),
+    );
+    expect(out.cfg.trustView?.tapflowRefused).toContain('re-grant');
+  });
 });
 
 describe('addTapflow needs the shown plan (L2)', () => {
@@ -92,6 +135,42 @@ describe('a config read once (L4)', () => {
   });
 });
 
+describe('loopback aliases are one origin (B1)', () => {
+  it.each([
+    'http://localhost:4200',
+    'http://localhost.:4200',
+    'ws://[::1]:4200',
+    'http://127.0.0.2:4200',
+    'ws://127.0.0.1:4200',
+  ])('refuses relay %s against an env on 127.0.0.1:4200', (relay) => {
+    const { s } = setup();
+    expect(plan(s, { relay }).message).toMatch(
+      /origin of the env|a relay is a separate/,
+    );
+  });
+
+  it('allows another port, and refuses the reverse direction', () => {
+    const { s } = setup();
+    expect(() =>
+      planTapflow(s, {
+        env: 'local',
+        relay: 'http://localhost:4201',
+        tokenEnv: 'TAPFLOW_TOKEN',
+      }),
+    ).not.toThrow();
+    const g = grant(s, 'local', 'http://localhost:4999');
+    expect(() =>
+      addTrustedEnv(g, testOwnerKey(), 'other', {
+        origin: 'http://127.0.0.1:4999',
+        class: 'local',
+      }),
+    ).toThrow(/Tapflow relay/);
+    expect(() =>
+      addEnvOrigin(g, testOwnerKey(), 'local', 'call', 'http://[::1]:4999'),
+    ).toThrow(/Tapflow relay/);
+  });
+});
+
 describe('relay and env origins (L8)', () => {
   it('refuses a relay that is an env visit origin, and an env origin that is a relay', () => {
     const { s } = setup();
@@ -117,5 +196,33 @@ describe('tokenEnvState', () => {
       kind: 'set',
       value: 'abc',
     });
+  });
+});
+
+describe('NFC and later relay ranges', () => {
+  it('normalises a build path and a flow instead of refusing them', () => {
+    const c = parseConfig(
+      {
+        ...repo({
+          ...TF,
+          build: { path: 'e\u0301.apk', platform: 'ios' },
+          flows: ['e\u0301/*.yaml'],
+        }),
+      },
+      '/r',
+    );
+    expect(c.tapflow?.build?.path).toBe('\u00e9.apk');
+    expect(c.tapflow?.flows).toEqual(['\u00e9/*.yaml']);
+  });
+
+  it.each([
+    'https://[fec0::1]',
+    'https://[100::1]',
+    'https://[2001::1]',
+    'https://[2001:0:4136::1]',
+    'https://[2001:db8::1]',
+    'https://ho\ufe0fst.example.com',
+  ])('refuses relay %s (L7)', (relay) => {
+    expect(parseRelay(relay)).toBeUndefined();
   });
 });

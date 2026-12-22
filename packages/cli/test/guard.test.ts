@@ -26,6 +26,9 @@ type Guarded = Exclude<
   McpCommand
 >;
 
+const isInteractive = (name: string): boolean =>
+  'interactive' in COMMANDS[name as keyof typeof COMMANDS];
+
 const ARGV: Record<Guarded, string[]> = {
   replay: ['replay'],
   login: ['login', 'manager'],
@@ -198,22 +201,34 @@ describe('guarded commands without a trust store', () => {
     expect(err.join('')).toContain('tty_required');
   });
   it.each(Object.entries(ARGV))(
-    '%s ends trust_missing (a trust add: tty_required) and touches no file',
+    '%s ends trust_missing and touches no file (terminal present)',
     async (_, argv) => {
       const p = project();
       const before = tree(p.root);
       expect(
         await runCli([...argv, '--config', p.file], {
           openStore: () => undefined,
+          skipTtyCheck: true,
         }),
       ).toBe(3);
-      if (argv[1] === 'add') {
-        expect(err.join('')).toContain('tty_required');
-        expect(err.join('')).not.toContain('trust_missing');
-      } else {
-        expect(err.join('')).toContain('trust_missing');
-        expect(err.join('')).toContain('flowctl trust init');
-      }
+      expect(err.join('')).toContain('trust_missing');
+      expect(err.join('')).toContain('flowctl trust init');
+      expect(tree(p.root)).toEqual(before);
+    },
+  );
+
+  it.each(Object.entries(ARGV).filter(([n]) => isInteractive(n)))(
+    '%s piped learns nothing: tty_required, no store read, no file touched',
+    async (_, argv) => {
+      const p = project();
+      const before = tree(p.root);
+      const openStore = vi.fn(() => undefined);
+      expect(await runCli([...argv, '--config', p.file], { openStore })).toBe(
+        3,
+      );
+      expect(err.join('')).toContain('tty_required');
+      expect(err.join('')).not.toContain('trust_missing');
+      expect(openStore).not.toHaveBeenCalled();
       expect(tree(p.root)).toEqual(before);
     },
   );

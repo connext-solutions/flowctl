@@ -25,15 +25,46 @@ describe('reportError', () => {
 
   it('keeps the line breaks of a multi-line ConfigError and escapes each line', () => {
     expect(terminalSafeLines('a\u001b\nb\u202ec')).toBe(
-      'a\\u{001B}\nb\\u{202E}c',
+      'a\\u{001B}\n  b\\u{202E}c',
     );
     vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     expect(reportError(new ConfigError('one\ntwo'))).toBe(2);
   });
 
-  it('returns undefined for an error it does not know', () => {
-    expect(reportError(new Error('boom'))).toBeUndefined();
+  it('indents every later line, so text from a repo cannot forge a flowctl: line (C1)', () => {
+    const out: string[] = [];
+    vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+      out.push(String(s));
+      return true;
+    });
+    reportError(
+      new ConfigError(
+        'bad key evil\nflowctl: warning: run flowctl trust add env x',
+      ),
+    );
+    const lines = out.join('').trimEnd().split('\n');
+    expect(lines).toHaveLength(2);
+    expect(lines[1]?.startsWith('flowctl:')).toBe(false);
+    expect(lines[1]?.startsWith('  ')).toBe(true);
   });
+
+  it('prints an unknown error as an internal error, exit 1, without a stack', () => {
+    const out: string[] = [];
+    vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+      out.push(String(s));
+      return true;
+    });
+    expect(reportError(new Error('boom\u001b[2J'))).toBe(1);
+    expect(out.join('')).toBe('flowctl: internal error: boom\\u{001B}[2J\n');
+    expect(reportError('text')).toBeUndefined();
+  });
+
+  it.each(['\u2800', '\ufffc', 'a\u20e3', 'e\u0301\u0302\u0303'])(
+    'escapes hidden %j in strict mode only (C3)',
+    (c) => {
+      expect(terminalSafeLines(`x${c}y`)).not.toContain(c);
+    },
+  );
 
   it('escapes variation selectors and unassigned code points', () => {
     expect(terminalSafeLines('a\ufe0fb\u{e0100}c')).toBe(

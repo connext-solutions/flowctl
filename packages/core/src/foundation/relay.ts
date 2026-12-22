@@ -1,11 +1,11 @@
 import { hasHiddenChars } from './hidden.js';
 
 /**
- * True for a variable name a Tapflow token may come from: upper-case letters, digits and `_`, starting with a letter.
+ * True for a variable name a Tapflow token may come from: `TAPFLOW_` and then upper-case letters, digits and `_` (at most 128 characters).
  * The shape also keeps every object-prototype key (`__proto__`, `constructor`, `toString`, ...) out.
  */
 export const isTokenEnvName = (name: string): boolean =>
-  /^[A-Z][A-Z0-9_]{0,127}$/.test(name);
+  /^TAPFLOW_[A-Z0-9_]{1,119}$/.test(name);
 
 /**
  * The value of the token variable `name` in `env`, read only from `env`'s own properties.
@@ -145,6 +145,17 @@ export function parseRelay(raw: string): ParsedRelay | undefined {
     return undefined;
   }
 }
+
+/**
+ * The key two origins are compared by when they must not be the same service: {@link canonicalOrigin}, with every
+ * loopback host (`localhost`, `127.0.0.0/8`, `[::1]`) written `loopback`, so `localhost:4200`, `127.0.0.2:4200` and
+ * `[::1]:4200` meet. The port still counts, and `ws`/`http` and `wss`/`https` are one scheme each.
+ */
+export const originKey = (origin: string): string =>
+  canonicalOrigin(origin).replace(
+    /^(https?:\/\/)(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?=:|$)/,
+    '$1loopback',
+  );
 
 /**
  * `origin` in the form the trust store compares relays by: through {@link parseRelay}, so a trailing dot, an IPv4-mapped

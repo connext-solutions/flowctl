@@ -52,6 +52,7 @@ import { trustKeyNew } from './trust-key-new.js';
 import { trustKeyRevoke } from './trust-key-revoke.js';
 import { trustAddProductionOrigin, trustSetProject } from './trust-settings.js';
 import { MID_ROTATION, openFor } from './open-store.js';
+import { precheck } from './precheck.js';
 import { reportError, terminalSafeLines } from './report-error.js';
 import { assertTty } from './trust-tty.js';
 import { USAGE } from './usage.js';
@@ -61,6 +62,11 @@ export { USAGE } from './usage.js';
 /** What the CLI takes from its caller; the bin passes the owner's default store, a test an injected one. */
 export interface CliDeps {
   openStore: () => TrustStore | undefined;
+  /**
+   * Test seam, never set by the real CLI: skips the up-front terminal check of an interactive command, so a test can
+   * reach the validation the command makes before it opens `/dev/tty` (which then still ends `tty_required`).
+   */
+  skipTtyCheck?: true;
 }
 
 interface Ctx {
@@ -254,9 +260,11 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
       trustVerifyBundle(args, values, defaultStoreDir(), write);
       return 0;
     }
-    if (name.startsWith('trust add ')) assertTty();
+    precheck(name, args, values);
+    const command: { guarded: boolean; storeOnly?: true; interactive?: true } =
+      COMMANDS[name];
+    if (command.interactive === true && deps.skipTtyCheck !== true) assertTty();
     let cfg = loadConfig(values.config);
-    const command: { guarded: boolean; storeOnly?: true } = COMMANDS[name];
     const opened = command.guarded ? openFor(name, deps) : undefined;
     let store: TrustStore | undefined;
     let trusted: Trusted | undefined;

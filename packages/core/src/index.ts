@@ -11,7 +11,9 @@ export {
   type TrustView,
 } from './config.js';
 export {
+  escapeCodePoints,
   HIDDEN_CLASS,
+  HIDDEN_PATTERN,
   readTokenEnv,
   type TokenEnvState,
   tokenEnvState,

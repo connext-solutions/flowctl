@@ -111,9 +111,9 @@ describe('effective tapflow: grants are tuples (ADR 0051)', () => {
     expect(notPaired('http://192.168.1.20:4001', 'TAPFLOW_TOKEN')).toBe(
       `tapflow.relayUrl http://192.168.1.20:4001 is not allowed on this machine; ask the owner to run: ${GRANT_HINT}`,
     );
-    expect(
+    expect(() =>
       notPaired('ws://192.168.1.20:4000', 'AWS_SECRET_ACCESS_KEY'),
-    ).toContain('AWS_SECRET_ACCESS_KEY');
+    ).toThrow('NAME of an environment variable');
   });
 
   it('drops an env whose grant is for another relay, even though both are granted', () => {

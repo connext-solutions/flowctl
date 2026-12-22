@@ -123,6 +123,8 @@ describe('tapflow config block', () => {
     ['a hidden directory flow', { flows: ['.aws/creds.yaml'] }],
     ['a star-only flow', { flows: ['*'] }],
     ['a double-star flow', { flows: ['**'] }],
+    ['a question mark flow', { flows: ['flow?.yaml'] }],
+    ['four stars in a name', { flows: ['a*b*c*d*e.yaml'] }],
     ['a glued double-star flow', { flows: ['a**b/x.yaml'] }],
     ['a .git flow', { flows: ['.git/x.yaml'] }],
     ['a hidden directory flow', { flows: ['a/.hidden/x.yaml'] }],
@@ -180,36 +182,11 @@ describe('accepted flows', () => {
     'mobile/*.yaml',
     'a/b/login.yml',
     '*/x.YAML',
-    'flow?.yaml',
     '.tapflow/flows/*.yaml',
     '.maestro/**/*.yaml',
     'flows/**/*.yaml',
   ])('accepts %s', (f) => {
     expect(parse({ flows: [f] }).tapflow?.flows).toEqual([f]);
-  });
-});
-
-describe('NFC', () => {
-  it('normalises a build path and a flow instead of refusing them', () => {
-    const c = parse({
-      build: { path: 'e\u0301.apk', platform: 'ios' },
-      flows: ['e\u0301/*.yaml'],
-    });
-    expect(c.tapflow?.build?.path).toBe('\u00e9.apk');
-    expect(c.tapflow?.flows).toEqual(['\u00e9/*.yaml']);
-  });
-});
-
-describe('relay hosts of the later ranges (L7)', () => {
-  it.each([
-    'https://[fec0::1]',
-    'https://[100::1]',
-    'https://[2001::1]',
-    'https://[2001:0:4136::1]',
-    'https://[2001:db8::1]',
-    'https://ho\ufe0fst.example.com',
-  ])('refuses %s', (relay) => {
-    expect(parseRelay(relay)).toBeUndefined();
   });
 });
 

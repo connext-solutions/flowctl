@@ -58,7 +58,10 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const run = (argv: string[]): Promise<number> =>
-  runCli([...argv, '--config', file], { openStore: () => store });
+  runCli([...argv, '--config', file], {
+    openStore: () => store,
+    skipTtyCheck: true,
+  });
 const bundleDir = (): string =>
   join(mkdtempSync(join(tmpdir(), 'flowctl-cli-bundle-')), 'bundle');
 const request = (dir: string) => ({
@@ -134,6 +137,7 @@ describe('flowctl trust export --for-ci without a terminal', () => {
         ['trust', 'export', '--for-ci', bundleDir(), '--config', file],
         {
           openStore: () => undefined,
+          skipTtyCheck: true,
         },
       ),
     ).toBe(3);
