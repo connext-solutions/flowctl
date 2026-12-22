@@ -1,16 +1,20 @@
 import { StringDecoder } from 'node:string_decoder';
-import { redact, redactTrailingPrefix } from './relay.js';
+import { cleanText } from './clean-text.js';
+import { redact } from './relay.js';
 
 /** Characters of each output stream kept for the caller. */
 export const TAIL_CHARS = 16 * 1024;
+const WINDOW_CHARS = TAIL_CHARS * 4;
 
 /**
- * The last {@link TAIL_CHARS} characters of a child's output stream with the secret masked.
+ * The last {@link TAIL_CHARS} characters of a child's output stream, cleaned and with the secret masked.
  *
- * @remarks Chunks are decoded with a `StringDecoder`, so a multi-byte character split across chunks is kept
- * whole. The whole buffer is redacted after every chunk and only then trimmed, so a secret that straddles a
- * chunk boundary or the trim point is masked before any part of it can be cut off. A partial secret at the very
- * end of the output (the child died mid-token) is masked when the value is read.
+ * @remarks Chunks are decoded with a `StringDecoder` (a multi-byte character split across chunks stays whole)
+ * and cleaned as they arrive, which is linear in the chunk; the raw text is never exposed. Masking runs at
+ * read time over a window four times the tail, so a token that straddles a chunk boundary is masked whole
+ * before the tail is cut, and a million one-byte chunks cost no more than one large one. Each stream is masked
+ * on its own: a token split between stdout and stderr is not reassembled (its first six or more characters
+ * are masked, the rest is not).
  */
 export class Tail {
   private text = '';
@@ -19,17 +23,19 @@ export class Tail {
   constructor(private readonly secret: string) {}
 
   push(chunk: Buffer | string): void {
-    this.text += typeof chunk === 'string' ? chunk : this.decoder.write(chunk);
-    this.text = redact(this.text, this.secret);
-    if (this.text.length > TAIL_CHARS * 2)
-      this.text = this.text.slice(-TAIL_CHARS);
+    const piece = typeof chunk === 'string' ? chunk : this.decoder.write(chunk);
+    this.text += cleanText(piece, { keepLayout: true });
+    if (this.text.length > WINDOW_CHARS * 2)
+      this.text = this.text.slice(-WINDOW_CHARS);
   }
 
   end(): void {
-    this.text = redact(this.text + this.decoder.end(), this.secret);
+    this.text += cleanText(this.decoder.end(), { keepLayout: true });
   }
 
   value(): string {
-    return redactTrailingPrefix(this.text.slice(-TAIL_CHARS), this.secret);
+    return redact(this.text.slice(-WINDOW_CHARS), this.secret, {
+      keepLayout: true,
+    }).slice(-TAIL_CHARS);
   }
 }

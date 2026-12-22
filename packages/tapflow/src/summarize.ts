@@ -45,6 +45,22 @@ export function readJunit(xml: string | undefined): JunitState {
   }
 }
 
+/** Options of {@link summarize}. */
+export type SummarizeOptions = {
+  /**
+   * The flows the run was asked to execute. Each entry is a name, or a list of acceptable names for one flow
+   * (file base name, the flow's own `name`). Every entry must match a testcase name exactly.
+   */
+  readonly expectedFlows?: readonly (string | readonly string[])[];
+};
+
+/** The base name of a flow file without its extension (`flows/login.yaml` gives `login`). */
+export function flowNameOf(path: string): string {
+  const base = path.slice(path.lastIndexOf('/') + 1);
+  const dot = base.lastIndexOf('.');
+  return dot > 0 ? base.slice(0, dot) : base;
+}
+
 /**
  * Combines the process outcome with the JUnit report into one deterministic verdict.
  *
@@ -59,11 +75,16 @@ export function readJunit(xml: string | undefined): JunitState {
  * 4. Any other outcome stands (`error`).
  * A pass is never invented. The caller must pass the report this run wrote: `runFlows` deletes the file at
  * `junitPath` before it spawns, so a stale report cannot be mistaken for this run's.
+ * 5. With `expectedFlows`, a report that lacks any expected flow makes an otherwise passing run `error`
+ * (the hint lists the missing ones). Without it, exit 0 and any one passed testcase is a pass: a flow that
+ * never ran cannot be noticed, so the CLI should pass the flows it asked for.
+ * A `skipped` flow is not a pass, and retries are fine (the report may hold more testcases than flows).
  * @param junitXml The report text, or `undefined` when no file exists (see `readJunitFile`).
  */
 export function summarize(
   run: RunResult,
   junitXml: string | undefined,
+  options: SummarizeOptions = {},
 ): TapflowSummary {
   const junit = readJunit(junitXml);
   const flows = junit.available ? junit.flows : [];
@@ -85,7 +106,22 @@ export function summarize(
       verdict = 'error';
       hint =
         'tapflow exited 0 but no flow ran (every flow was skipped); no pass is claimed.';
-    } else verdict = 'passed';
+    } else {
+      const names = new Set(flows.map((flow) => flow.name));
+      const missing = (options.expectedFlows ?? []).filter((entry) =>
+        typeof entry === 'string'
+          ? !names.has(entry)
+          : !entry.some((n) => names.has(n)),
+      );
+      if (missing.length > 0) {
+        verdict = 'error';
+        hint = `tapflow exited 0 but these flows are missing from the report: ${missing
+          .map((entry) =>
+            typeof entry === 'string' ? entry : (entry[0] ?? '?'),
+          )
+          .join(', ')}; no pass is claimed.`;
+      } else verdict = 'passed';
+    }
   } else verdict = run.outcome;
   return {
     verdict,

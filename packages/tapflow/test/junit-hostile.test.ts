@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -104,7 +105,7 @@ describe('parseJunitReport hostile input', () => {
       ),
     ).toHaveLength(2);
     const nested =
-      '<testsuites tests="9"><testsuite tests="9"><testsuite tests="1"><testcase name="a"/></testsuite></testsuite></testsuites>';
+      '<testsuites tests="1"><testsuite tests="1"><testsuite tests="1"><testcase name="a"/></testsuite></testsuite></testsuites>';
     expect(parseJunit(nested)).toHaveLength(1);
   });
 
@@ -135,7 +136,15 @@ describe('readJunitFile', () => {
         kind: 'unreadable',
       });
       await symlink(file, join(dir, 'link.xml'));
-      expect(await readJunitFile(join(dir, 'link.xml'))).toBe('<x/>');
+      await expect(readJunitFile(join(dir, 'link.xml'))).rejects.toMatchObject({
+        kind: 'unreadable',
+      });
+      execFileSync('mkfifo', [join(dir, 'pipe.xml')]);
+      const started = Date.now();
+      await expect(readJunitFile(join(dir, 'pipe.xml'))).rejects.toMatchObject({
+        kind: 'unreadable',
+      });
+      expect(Date.now() - started).toBeLessThan(500);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

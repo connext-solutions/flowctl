@@ -3,10 +3,10 @@ import { assertBuildFile, openBuild } from './build-file.js';
 import { TapflowUploadError } from './errors.js';
 import {
   hasControl,
+  ID_PATTERN,
   isTimerMs,
   redact,
   relayAddress,
-  stripControl,
 } from './relay.js';
 
 /** The longest label the relay accepts. */
@@ -120,7 +120,7 @@ function errorText(body: string, token: string): string {
       'error' in parsed &&
       typeof parsed.error === 'string'
     )
-      return redact(stripControl(parsed.error), token).slice(0, 200);
+      return redact(parsed.error, token).slice(0, 200);
   } catch {
     return '';
   }
@@ -167,15 +167,42 @@ async function parseId(
     );
   }
   if (typeof parsed === 'object' && parsed !== null && 'id' in parsed) {
-    const id = parsed.id;
-    if (typeof id === 'string' && id !== '') return { id };
-    if (typeof id === 'number') return { id: String(id) };
+    const raw = parsed.id;
+    const id =
+      typeof raw === 'string'
+        ? raw
+        : typeof raw === 'number' && Number.isSafeInteger(raw)
+          ? String(raw)
+          : '';
+    if (ID_PATTERN.test(id)) return { id };
   }
   throw new TapflowUploadError(
     'bad_response',
-    'The relay answered without a build id.',
+    'The relay answered without a usable build id.',
     response.status,
   );
+}
+
+/**
+ * Rejects with a `timeout` error when `signal` aborts before `work` settles.
+ *
+ * @remarks A file open that hangs (a network mount) cannot be cancelled, but the caller is released.
+ */
+function within<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void =>
+      reject(
+        new TapflowUploadError(
+          'timeout',
+          'The upload did not finish in time; check the relay or raise the timeout.',
+        ),
+      );
+    if (signal.aborted) return onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(resolve, reject).finally(() => {
+      signal.removeEventListener('abort', onAbort);
+    });
+  });
 }
 
 /**
@@ -184,7 +211,7 @@ async function parseId(
  * @remarks The file is read from disk as a file-backed blob, never loaded whole. Redirects are not followed, so
  * the bearer token cannot leave for another host. The token is sent only in the `Authorization` header and is
  * masked in every message. With a plain `ws:` or `http:` relay the token and the build travel in cleartext on
- * that network. Reading the answer is covered by the same timeout as the request; a failure while reading it
+ * that network. The timeout covers opening the file, the request and reading the answer; a failure while reading it
  * is a `network` or `timeout` error, never a raw exception.
  * @param options.relayUrl The relay's ws, wss, http or https address, without credentials.
  * @param options.timeoutMs Integer 1 to 2147483647; default 10 minutes.
@@ -197,17 +224,22 @@ export async function uploadBuild(
 ): Promise<UploadedBuild> {
   const { token } = options;
   assertFields(options);
+  if (process.platform === 'win32')
+    throw new TapflowUploadError(
+      'unsupported_platform',
+      'uploadBuild needs POSIX file semantics and does not support Windows; run it on macOS or Linux.',
+    );
   assertBuildFile(options.file);
   const address = relayAddress(options.relayUrl, 'upload');
-  const blob = await openBuild(options.file);
+  const signal = AbortSignal.timeout(
+    options.timeoutMs ?? DEFAULT_UPLOAD_TIMEOUT_MS,
+  );
+  const blob = await within(signal, openBuild(options.file));
   const form = new FormData();
   form.append('file', blob, basename(options.file));
   if (options.status !== undefined) form.append('status', options.status);
   if (options.label !== undefined) form.append('label', options.label);
   const send = options.fetchImpl ?? fetch;
-  const signal = AbortSignal.timeout(
-    options.timeoutMs ?? DEFAULT_UPLOAD_TIMEOUT_MS,
-  );
   try {
     const response = await send(`${address.http}/api/v1/builds`, {
       method: 'POST',
@@ -231,9 +263,7 @@ export async function uploadBuild(
         'The upload did not finish in time; check the relay or raise the timeout.',
       );
     const reason =
-      error instanceof Error
-        ? redact(stripControl(error.message), token)
-        : 'unknown error';
+      error instanceof Error ? redact(error.message, token) : 'unknown error';
     throw new TapflowUploadError(
       'network',
       `The Tapflow relay connection failed: ${reason}. Check the relay URL and that it is running.`,

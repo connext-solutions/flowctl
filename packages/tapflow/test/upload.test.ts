@@ -262,4 +262,18 @@ describe('uploadBuild', () => {
     );
     expect(error.message).toContain('(red bell)');
   });
+
+  it.each([
+    ['{"id":1e400}', 'infinite number'],
+    ['{"id":"\\u001b[31mx"}', 'ANSI'],
+    ['{"id":"-x"}', 'leading dash'],
+    ['{"id":{"a":1}}', 'object'],
+    ['{"id":12345678901234567890}', 'unsafe integer'],
+  ])('rejects the build id %s (%s)', async (body) => {
+    handler = (res) => res.end(body);
+    const error = await kindOf(
+      uploadBuild({ relayUrl: relay, token: TOKEN, file: await make('a.apk') }),
+    );
+    expect(error.kind).toBe('bad_response');
+  });
 });

@@ -1,10 +1,9 @@
 import { TapflowRunError } from './errors.js';
-import { hasControl, isTimerMs } from './relay.js';
+import { hasControl, ID_PATTERN, isTimerMs } from './relay.js';
 import type { SpawnFn } from './run.js';
 
 const MAX_FLOWS = 200;
 const DEVICE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._ :()-]{0,127}$/;
-const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 
 /** How a `tapflow flow run` ended. */
 export type RunOutcome = 'passed' | 'failed' | 'error' | 'cancelled';
@@ -23,6 +22,7 @@ export type RunOptions = {
   readonly timeoutMs: number;
   readonly env: Record<string, string | undefined>;
   readonly cwd?: string;
+  readonly reportDir?: string;
   readonly signal?: AbortSignal;
   readonly killGraceMs?: number;
   readonly spawnImpl?: SpawnFn;

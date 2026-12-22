@@ -10,14 +10,20 @@ export type {
   JunitErrorKind,
   JunitReport,
 } from './junit-types.js';
-export { redact, relayAddress, stripControl } from './relay.js';
+export { cleanText } from './clean-text.js';
+export { redact, relayAddress } from './relay.js';
 export type { RelayAddress } from './relay.js';
-export { runFlows, KILL_GRACE_MS } from './run.js';
+export { runFlows, DRAIN_MS, KILL_GRACE_MS } from './run.js';
 export { buildArgs, outcomeOfExit } from './run-args.js';
 export type { RunOptions, RunOutcome } from './run-args.js';
 export type { ChildLike, RunResult, SpawnArgs, SpawnFn } from './run.js';
-export { readJunit, summarize } from './summarize.js';
-export type { JunitState, TapflowSummary, Verdict } from './summarize.js';
+export { flowNameOf, readJunit, summarize } from './summarize.js';
+export type {
+  JunitState,
+  SummarizeOptions,
+  TapflowSummary,
+  Verdict,
+} from './summarize.js';
 export { assertBuildFile, MAX_BUILD_BYTES } from './build-file.js';
 export {
   uploadBuild,

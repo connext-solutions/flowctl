@@ -17,13 +17,24 @@ flowctl can test mobile apps: upload a build, run Tapflow flow files headless, r
 - **Argv shape.** Options as `--name=value`, flow files last as plain positionals, no bare `--` (Tapflow's
   parser, cac, would not read flows after it). `assertOptions` rejects flow paths starting with `-`.
 - **No shell, own process group.** `tapflow` is spawned with `shell: false`, `detached: true`. The first of
-  timeout and abort is the only recorded cause; it sends SIGTERM once and SIGKILL after `killGraceMs`, and
-  a closing child always triggers a final group SIGKILL (reaps grandchildren). Timeouts use
+  timeout and abort is the only recorded cause; it sends SIGTERM once and SIGKILL after `killGraceMs`; the
+  group is killed again when the child exits and closes (reaps grandchildren). Timeouts use
   `AbortSignal.timeout`, not timers, so the sleep gate stays untouched. POSIX only (`unsupported_platform` on
   win32). A detached child outlives a dead caller unless `signal` is wired to its SIGINT/SIGTERM handler.
+- **Paths and trust.** `junitPath` (`.xml`) and `artifactsDir` resolve inside `reportDir` (`resolveRunPaths`:
+  lexical check, `realpath` of the nearest parent, `lstat` on the target; only a regular file is deleted).
+  `relayUrl`, `tapflowBin`, `reportDir`, `device` come from the trusted invoker, not unvetted repo config.
+  Files read are opened with `openRegularFile` (`lstat`, then `O_NONBLOCK|O_NOFOLLOW`, `fstat`): a FIFO or link
+  never blocks or is followed.
+- **Process supervision** lives in `supervise.ts`: exit kills the group, pipes get `killGraceMs` to close,
+  a late `error` or a timeout/abort after the exit still settles; only pids above 1 other than our own are
+  ever negated.
+- **Text hygiene.** `cleanText` first, `redact` second, everywhere (a secret interleaved with control
+  characters must not hide). Tails mask lazily at read time (a million one-byte chunks stay cheap).
 - **Stale reports.** `runFlows` deletes `junitPath` before spawning; `readJunitFile` bounds the read at 512 KB.
-- **Parsing untrusted XML.** `parseJunitReport` is a single-pass `indexOf` scanner (no regex over the
-  document, 512 KB cap) that refuses DOCTYPE and entity declarations outside comments and CDATA. Keep it that way; do not add an XML library without an ADR.
+- **Parsing untrusted XML.** `parseJunitReport` is a hand-written single-pass scanner: `indexOf` for
+  terminators, character loops for attributes and references, no regular expression over the document, tags
+  capped at 8 KB and 64 attributes, input at 512 KB that refuses DOCTYPE and entity declarations outside comments and CDATA. Keep it that way; do not add an XML library without an ADR.
 - **Tests** use a fake HTTP relay (`upload.test.ts`), an injected `spawnImpl`, and one fake `tapflow`
   executable (`test/fake-tapflow.ts`). No real Tapflow, simulator or network.
 

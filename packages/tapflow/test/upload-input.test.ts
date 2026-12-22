@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   mkdir,
   mkdtemp,
@@ -165,5 +166,34 @@ describe('uploadBuild input checks (nothing is sent)', () => {
       uploadBuild({ relayUrl: relay, token: TOKEN, file: join(dir, 'l2.apk') }),
     );
     expect(error.message).toMatch(/symbolic link/);
+  });
+
+  it('refuses a FIFO promptly without opening it', async () => {
+    const fifo = join(dir, 'f.apk');
+    execFileSync('mkfifo', [fifo]);
+    const started = Date.now();
+    const error = await kindOf(
+      uploadBuild({ relayUrl: relay, token: TOKEN, file: fifo }),
+    );
+    expect(error.kind).toBe('invalid_input');
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('refuses Windows', async () => {
+    const original = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      const error = await kindOf(
+        uploadBuild({
+          relayUrl: relay,
+          token: TOKEN,
+          file: await make('w.apk'),
+        }),
+      );
+      expect(error.kind).toBe('unsupported_platform');
+    } finally {
+      if (original !== undefined)
+        Object.defineProperty(process, 'platform', original);
+    }
   });
 });

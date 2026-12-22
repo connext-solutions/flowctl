@@ -11,7 +11,8 @@ export type UploadErrorKind =
   | 'network'
   | 'timeout'
   | 'server'
-  | 'bad_response';
+  | 'bad_response'
+  | 'unsupported_platform';
 
 /** Why a Tapflow run could not be started from the given options. */
 export type RunErrorKind = 'invalid_input' | 'unsupported_platform';

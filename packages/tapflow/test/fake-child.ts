@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -12,13 +13,16 @@ import {
 
 export const TOKEN = 'tflw_pat_supersecret';
 
+export const reportDir = mkdtempSync(join(tmpdir(), 'tapflow-fake-'));
+
 export const base: RunOptions = {
   relayUrl: 'ws://relay.lan:8080',
   token: TOKEN,
   device: 'iPhone 15',
   buildId: 'bld_1',
   flows: ['flows/login.yaml', 'flows/pay.yaml'],
-  junitPath: join(tmpdir(), 'tapflow-fake-child-junit.xml'),
+  junitPath: 'junit.xml',
+  reportDir,
   timeoutMs: 5000,
   env: { PATH: '/usr/bin' },
 };

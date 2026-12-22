@@ -1,6 +1,4 @@
 import { spawn } from 'node:child_process';
-import { rm } from 'node:fs/promises';
-import { resolve as resolvePath } from 'node:path';
 import type { Readable } from 'node:stream';
 import {
   assertOptions,
@@ -10,12 +8,16 @@ import {
   type RunOutcome,
 } from './run-args.js';
 import { TapflowRunError } from './errors.js';
-import { redact, relayAddress, stripControl } from './relay.js';
+import { redact, relayAddress } from './relay.js';
+import { removeStaleReport, resolveRunPaths } from './run-paths.js';
+import { supervise, type Ended } from './supervise.js';
 import { Tail } from './tail.js';
 import { childEnv } from './child-env.js';
 
 /** Time Tapflow gets to exit after SIGTERM before its process group is killed. */
 export const KILL_GRACE_MS = 5000;
+/** Time the pipes get to close after the child exited, when `killGraceMs` is not given. */
+export const DRAIN_MS = 2000;
 
 /** The part of a child process the runner uses; `node:child_process`'s `ChildProcess` fits. */
 export type ChildLike = {
@@ -63,58 +65,32 @@ export type RunResult = {
   readonly hint?: string;
 };
 
-function killGroup(child: ChildLike, signal: NodeJS.Signals): void {
-  try {
-    if (child.pid !== undefined) process.kill(-child.pid, signal);
-    else child.kill(signal);
-  } catch {
-    child.kill(signal);
-  }
-}
-
-function reapGroup(child: ChildLike): void {
-  if (child.pid === undefined) return;
-  try {
-    process.kill(-child.pid, 'SIGKILL');
-  } catch {
-    return;
-  }
-}
-
-async function removeStaleReport(options: RunOptions): Promise<void> {
-  try {
-    await rm(resolvePath(options.cwd ?? '.', options.junitPath), {
-      force: true,
-    });
-  } catch {
-    throw new TapflowRunError(
-      'invalid_input',
-      'The previous JUnit report cannot be removed; choose a junitPath that is a file path you can write.',
-    );
-  }
-}
-
 /**
  * Runs `tapflow flow run` for the given flows and reports how the process ended.
  *
  * @remarks No shell is used and the token travels only in the `TAPFLOW_TOKEN` environment variable of the
  * child, never in argv. `env` is the base environment the caller offers; only the names in `CHILD_ENV_ALLOW`
- * reach the child (see `childEnv`). `--relay` is always passed because `flow run` ignores `TAPFLOW_RELAY_URL`.
- * The file at `junitPath` is deleted before the spawn, so a report that exists afterwards was written by this
- * run.
+ * reach the child (see `childEnv`). `--relay` is always passed because `flow run` ignores
+ * `TAPFLOW_RELAY_URL`. `relayUrl`, `tapflowBin`, `reportDir` and `device` must come from the trusted invoker,
+ * never from a repository's own configuration without review: they decide what is executed and where the
+ * token is sent.
  *
- * Lifecycle: the child leads its own process group. The first of timeout and abort is the one recorded; it
- * sends SIGTERM to the group once and SIGKILL after `killGraceMs` (default {@link KILL_GRACE_MS}) if the child
- * is still running. Whenever the child closes, the group gets a final SIGKILL, so grandchildren (a simulator
- * bridge, `adb`) never outlive the run. A timeout is an `error`, an abort is `cancelled`; a process that had
- * already exited when the timer fired keeps its own exit-code mapping. A signal that is already aborted gives
- * `cancelled` without spawning. A missing `tapflow` binary is an `error` result with a hint, not an
- * exception.
+ * Paths: `junitPath` (must end in `.xml`) and `artifactsDir` resolve inside `reportDir` (default `cwd`), with
+ * links checked; see `resolveRunPaths`. The file at `junitPath` is deleted before the spawn, so a report found
+ * afterwards was written by this run.
+ *
+ * Lifecycle (see `supervise`): the child leads its own process group. The first of timeout and abort is the
+ * recorded cause; it sends SIGTERM once and SIGKILL after `killGraceMs` (default {@link KILL_GRACE_MS}). The
+ * group is killed again when the child exits, and if a grandchild keeps the pipes open the run still settles
+ * `killGraceMs` (default {@link DRAIN_MS}) after the exit, with the real exit code. A timeout is an `error`,
+ * an abort is `cancelled`; a process that had already exited keeps its own exit-code mapping. A signal that
+ * is already aborted gives `cancelled` without spawning. A missing `tapflow` binary is an `error` result with
+ * a hint, not an exception.
  *
  * POSIX only (process groups). If the caller dies first the detached child is not stopped; pass `signal` and
  * abort it from the caller's own SIGINT/SIGTERM handler.
- * @throws {TapflowRunError} `invalid_input` when an option is unusable or the old report cannot be removed;
- * `unsupported_platform` on Windows. Nothing was spawned.
+ * @throws {TapflowRunError} `invalid_input` when an option or a path is unusable; `unsupported_platform` on
+ * Windows. Nothing was spawned.
  */
 export async function runFlows(options: RunOptions): Promise<RunResult> {
   assertOptions(options);
@@ -145,7 +121,9 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
       durationMs: Date.now() - started,
       stdoutTail: out.value(),
       stderrTail: err.value(),
-      ...(partial.hint === undefined ? {} : { hint: partial.hint }),
+      ...(partial.hint === undefined
+        ? {}
+        : { hint: redact(partial.hint, options.token) }),
     };
   };
   if (options.signal?.aborted === true)
@@ -157,7 +135,8 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
       outcome: 'cancelled',
       hint: 'The run was cancelled before tapflow started.',
     });
-  await removeStaleReport(options);
+  const paths = await resolveRunPaths(options);
+  await removeStaleReport(paths.junit);
   const budget = AbortSignal.timeout(options.timeoutMs);
   const base: SpawnArgs = {
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
@@ -166,100 +145,66 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
     shell: false,
     stdio: ['ignore', 'pipe', 'pipe'],
   };
+  const args = buildArgs(
+    {
+      ...options,
+      junitPath: paths.junit,
+      ...(paths.artifacts === undefined
+        ? {}
+        : { artifactsDir: paths.artifacts }),
+    },
+    address.ws,
+  );
   const launch = options.spawnImpl ?? ((c, a, o) => spawn(c, [...a], o));
   let child: ChildLike;
   try {
-    child = launch(bin, buildArgs(options, address.ws), base);
+    child = launch(bin, args, base);
   } catch (error) {
-    const reason =
-      error instanceof Error
-        ? redact(stripControl(error.message), options.token)
-        : 'unknown error';
     return finishResult({
       exitCode: null,
       signal: null,
       timedOut: false,
       aborted: false,
       outcome: 'error',
-      hint: `Could not start ${bin}: ${reason}`,
+      hint: `Could not start ${bin}: ${error instanceof Error ? error.message : 'unknown error'}`,
     });
   }
   child.stdout?.on('data', (c: Buffer | string) => out.push(c));
   child.stderr?.on('data', (c: Buffer | string) => err.push(c));
-  return new Promise<RunResult>((resolve) => {
-    let cause: 'timeout' | 'abort' | undefined;
-    let exited = false;
-    let settled = false;
-    const stop = (why: 'timeout' | 'abort'): void => {
-      if (cause !== undefined || exited || settled) return;
-      cause = why;
-      killGroup(child, 'SIGTERM');
-      AbortSignal.timeout(
-        options.killGraceMs ?? KILL_GRACE_MS,
-      ).addEventListener(
-        'abort',
-        () => {
-          if (!settled) killGroup(child, 'SIGKILL');
-        },
-        { once: true },
-      );
-    };
-    const onTimeout = (): void => stop('timeout');
-    const onAbort = (): void => stop('abort');
-    const settle = (result: RunResult): void => {
-      if (settled) return;
-      settled = true;
-      budget.removeEventListener('abort', onTimeout);
-      options.signal?.removeEventListener('abort', onAbort);
-      resolve(result);
-    };
-    budget.addEventListener('abort', onTimeout, { once: true });
-    options.signal?.addEventListener('abort', onAbort, { once: true });
-    if (options.signal?.aborted === true) onAbort();
-    child.once('exit', () => {
-      exited = true;
-    });
-    child.once('error', (error) => {
-      if (child.pid !== undefined) {
-        killGroup(child, 'SIGKILL');
-        return;
-      }
-      const reason = redact(stripControl(error.message), options.token);
-      settle(
-        finishResult({
-          exitCode: null,
-          signal: null,
-          timedOut: false,
-          aborted: false,
-          outcome: 'error',
-          hint: `Could not run ${bin}: ${reason}. Install Tapflow (https://www.tapflow.dev) or set the tapflow binary path.`,
-        }),
-      );
-    });
-    child.once('close', (code, signal) => {
-      reapGroup(child);
-      const timedOut = cause === 'timeout';
-      const aborted = cause === 'abort';
-      if (timedOut)
-        return settle(
-          finishResult({
-            exitCode: code,
-            signal,
-            timedOut,
-            aborted,
-            outcome: 'error',
-            hint: `tapflow did not finish within ${options.timeoutMs} ms and was stopped.`,
-          }),
-        );
-      settle(
-        finishResult({
-          exitCode: code,
-          signal,
-          timedOut,
-          aborted,
-          ...(aborted ? { outcome: 'cancelled' as const } : {}),
-        }),
-      );
-    });
+  const end = await supervise(child, {
+    budget,
+    signal: options.signal,
+    graceMs: options.killGraceMs ?? KILL_GRACE_MS,
+    drainMs: options.killGraceMs ?? DRAIN_MS,
   });
+  return finishResult(describe(end, bin, options.timeoutMs));
+}
+
+function describe(end: Ended, bin: string, timeoutMs: number) {
+  const base = {
+    exitCode: end.code,
+    signal: end.signal,
+    timedOut: end.cause === 'timeout',
+    aborted: end.cause === 'abort',
+  };
+  if (end.spawnError !== undefined)
+    return {
+      ...base,
+      outcome: 'error' as const,
+      hint: `Could not run ${bin}: ${end.spawnError}. Install Tapflow (https://www.tapflow.dev) or set the tapflow binary path.`,
+    };
+  if (end.lateError !== undefined)
+    return {
+      ...base,
+      outcome: 'error' as const,
+      hint: `${bin} reported an error and did not close: ${end.lateError}`,
+    };
+  if (end.cause === 'timeout')
+    return {
+      ...base,
+      outcome: 'error' as const,
+      hint: `tapflow did not finish within ${timeoutMs} ms and was stopped.`,
+    };
+  if (end.cause === 'abort') return { ...base, outcome: 'cancelled' as const };
+  return base;
 }

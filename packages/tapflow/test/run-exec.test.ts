@@ -7,13 +7,13 @@ import { runFlows, summarize, type RunOptions } from '../src/index.js';
 import { writeFakeTapflow } from './fake-tapflow.js';
 
 const TOKEN = 'tflw_pat_supersecret';
-const base: RunOptions = {
+const baseOptions: RunOptions = {
   relayUrl: 'ws://relay.lan:8080',
   token: TOKEN,
   device: 'iPhone 15',
   buildId: 'bld_1',
   flows: ['flows/login.yaml', 'flows/pay.yaml'],
-  junitPath: 'out/junit.xml',
+  junitPath: 'junit.xml',
   timeoutMs: 5000,
   env: { PATH: '/usr/bin' },
 };
@@ -21,6 +21,7 @@ const base: RunOptions = {
 describe('runFlows with a fake tapflow executable', () => {
   let dir = '';
   let bin = '';
+  const base = (): RunOptions => ({ ...baseOptions, reportDir: dir });
   const env = (mode: string): Record<string, string> => {
     writeFileSync(join(dir, 'mode'), mode);
     return { PATH: process.env.PATH ?? '' };
@@ -35,10 +36,9 @@ describe('runFlows with a fake tapflow executable', () => {
 
   it('runs end to end, passes the token by env and feeds summarize', async () => {
     const result = await runFlows({
-      ...base,
+      ...base(),
       tapflowBin: bin,
       env: env('junit:0'),
-      junitPath: join(dir, 'junit.xml'),
     });
     expect(result.outcome).toBe('passed');
     const record = JSON.parse(
@@ -57,14 +57,14 @@ describe('runFlows with a fake tapflow executable', () => {
 
   it('maps a product failure exit code', async () => {
     expect(
-      (await runFlows({ ...base, tapflowBin: bin, env: env('exit:1') }))
+      (await runFlows({ ...base(), tapflowBin: bin, env: env('exit:1') }))
         .outcome,
     ).toBe('failed');
   });
 
   it('reports a missing binary as an error result', async () => {
     const result = await runFlows({
-      ...base,
+      ...base(),
       tapflowBin: join(dir, 'missing'),
       env: env('exit:0'),
     });
@@ -74,7 +74,7 @@ describe('runFlows with a fake tapflow executable', () => {
 
   it('kills the whole process group on timeout, even a child that ignores SIGTERM', async () => {
     const result = await runFlows({
-      ...base,
+      ...base(),
       tapflowBin: bin,
       env: env('hang'),
       timeoutMs: 600,
@@ -88,7 +88,7 @@ describe('runFlows with a fake tapflow executable', () => {
 
   it('reaps a grandchild that outlives a normal exit', async () => {
     const result = await runFlows({
-      ...base,
+      ...base(),
       tapflowBin: bin,
       env: env('leak'),
     });
@@ -96,5 +96,23 @@ describe('runFlows with a fake tapflow executable', () => {
     const pid = Number(await readFile(join(dir, 'pid'), 'utf8'));
     await new Promise((r) => setTimeout(r, 200));
     expect(() => process.kill(pid, 0)).toThrow();
+  });
+
+  it('settles after the child exits even when a grandchild in another group keeps stdout open', async () => {
+    const started = Date.now();
+    const result = await runFlows({
+      ...base(),
+      tapflowBin: bin,
+      env: env('hold'),
+      killGraceMs: 300,
+      timeoutMs: 20_000,
+    });
+    const pid = Number(await readFile(join(dir, 'pid'), 'utf8'));
+    try {
+      expect(result).toMatchObject({ outcome: 'passed', exitCode: 0 });
+      expect(Date.now() - started).toBeLessThan(5000);
+    } finally {
+      process.kill(pid, 'SIGKILL');
+    }
   });
 });

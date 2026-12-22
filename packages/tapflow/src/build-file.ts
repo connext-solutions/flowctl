@@ -1,7 +1,8 @@
-import { constants, openAsBlob } from 'node:fs';
-import { lstat, open } from 'node:fs/promises';
+import { openAsBlob } from 'node:fs';
+import { lstat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { TapflowUploadError } from './errors.js';
+import { openRegularFile } from './safe-file.js';
 
 /** The largest build the relay accepts, in bytes. */
 export const MAX_BUILD_BYTES = 500 * 1024 * 1024;
@@ -33,45 +34,36 @@ const refuse = (message: string): never => {
 /**
  * Opens the build file as a file-backed blob after checking it is a regular, non-empty file within the cap.
  *
- * @remarks The path is refused when it is a symbolic link, opened with `O_NOFOLLOW`, and measured on the open
- * descriptor; the blob must have the same size and the path the same device and inode afterwards, so a file
- * swapped between the check and the upload is refused. A symbolic link in a parent directory is not detected.
+ * @remarks Uses `openRegularFile`: a symbolic link or anything that is not a regular file (a FIFO included)
+ * is refused before the open, and the open is non-blocking and does not follow links. The blob must have the
+ * size of the open descriptor and the path the same device and inode afterwards, so a file swapped between
+ * the check and the upload is refused. A symbolic link in a parent directory is not detected. POSIX only:
+ * `uploadBuild` refuses Windows.
  */
 export async function openBuild(file: string): Promise<Blob> {
   const name = basename(file);
-  let before;
-  try {
-    before = await lstat(file);
-  } catch {
+  const opened = await openRegularFile(file);
+  if (opened.status === 'missing')
     return refuse(`Build file ${name} was not found.`);
-  }
-  if (before.isSymbolicLink())
+  if (opened.status === 'refused')
     return refuse(
-      `Build file ${name} is a symbolic link; pass the real file path.`,
+      opened.reason === 'symlink'
+        ? `Build file ${name} is a symbolic link; pass the real file path.`
+        : opened.reason === 'changed'
+          ? `Build file ${name} changed while it was being prepared.`
+          : `Build file ${name} is not a regular file that can be opened.`,
     );
-  let handle;
+  const { handle, size, dev, ino } = opened;
   try {
-    handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
-  } catch {
-    return refuse(`Build file ${name} cannot be opened.`);
-  }
-  try {
-    const info = await handle.stat();
-    if (!info.isFile())
-      return refuse(`Build file ${name} is not a regular file.`);
-    if (info.size === 0) return refuse(`Build file ${name} is empty.`);
-    if (info.size > MAX_BUILD_BYTES)
+    if (size === 0) return refuse(`Build file ${name} is empty.`);
+    if (size > MAX_BUILD_BYTES)
       throw new TapflowUploadError(
         'file_too_large',
-        `The build file is ${info.size} bytes; the relay accepts at most ${MAX_BUILD_BYTES}.`,
+        `The build file is ${size} bytes; the relay accepts at most ${MAX_BUILD_BYTES}.`,
       );
     const blob = await openAsBlob(file);
     const after = await lstat(file);
-    if (
-      after.ino !== info.ino ||
-      after.dev !== info.dev ||
-      blob.size !== info.size
-    )
+    if (after.ino !== ino || after.dev !== dev || blob.size !== size)
       return refuse(`Build file ${name} changed while it was being prepared.`);
     return blob;
   } finally {
