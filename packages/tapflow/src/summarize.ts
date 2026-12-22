@@ -2,9 +2,10 @@ import { parseJunitReport } from './junit.js';
 import { JunitParseError, type FlowResult } from './junit-types.js';
 import type { RunOutcome } from './run-args.js';
 import type { RunResult } from './run.js';
-import { cleanText } from './clean-text.js';
+import { TapflowRunError } from './errors.js';
+import { neutralizeTail } from './tail.js';
 import { missingFlows, type ExpectedFlow } from './expected.js';
-import { redact } from './redact.js';
+import { MAX_SECRETS, redactAll } from './redact.js';
 import { secretOf } from './secret-of.js';
 
 /** The final word on a Tapflow run. */
@@ -35,7 +36,11 @@ export type TapflowSummary = {
   readonly hint?: string;
 };
 
-/** Reads the report text through {@link parseJunitReport}; a missing or refused report is `unavailable`. */
+/**
+ * Reads the report text through {@link parseJunitReport}; a missing or refused report is `unavailable`.
+ *
+ * @remarks Nothing is masked or neutralised here; print only what `summarize` returns.
+ */
 export function readJunit(xml: string | undefined): JunitState {
   if (xml === undefined)
     return { available: false, reason: 'No JUnit report was written.' };
@@ -74,10 +79,11 @@ export function flowNameOf(path: string): string {
  * Combines the process outcome with the JUnit report into one deterministic verdict.
  *
  * @remarks The rule, in order:
- * 1. `cancelled` when the caller's own abort signal fired (`run.aborted`), or when the process exited 130 or
- * 143 and the report shows no failure. A 130 or 143 without an abort that comes with a failed or errored
- * flow in the report is `failed`: the failure was seen and is not hidden behind a signal.
- * 2. `failed` when the process exited 1, or the readable report shows a failed or errored flow, or states a
+ * 1. `cancelled` when the caller's own abort signal stopped the run (`run.aborted`): then a failure in the
+ * report does not change it, and even exit 0 after the stop signal is `cancelled`. Also `cancelled` when the
+ * process exited 130 or 143 on its own and the report shows no failure; with a failure in the report that is
+ * `failed`.
+ * 2. `failed` (unless rule 1 applies: a failure seen is never hidden EXCEPT when the caller aborted) when the process exited 1, or the readable report shows a failed or errored flow, or states a
  * failure outside any flow (a suite-level `failure`/`error`, or `failures`/`errors` above zero). A failure
  * that was seen is never hidden, even when the process also timed out or exited 2.
  * 3. Exit 0 is `passed` only with a readable report that holds at least one flow with status `passed`. A
@@ -92,7 +98,11 @@ export function flowNameOf(path: string): string {
  * exit 0 and any one passed testcase is a pass: a flow that never ran cannot be noticed, so the CLI should
  * pass the flows it asked for. Retries are fine (the report may hold more testcases than flows).
  *
- * Every string of the result is cleaned and has the run's token masked (see `SummarizeOptions.secrets`).
+ * Every string of the result is cleaned (flow names keep U+200C and U+200D, which are checked when the report
+ * is read), has the secrets masked and is passed through `neutralizeTail`, so it is safe to print to a CI log.
+ * @throws {TapflowRunError} `invalid_input` when no secret is known: `run` must be the object `runFlows`
+ * returned, or `options.secrets` must list the token. A copy (spread, `structuredClone`, JSON) has lost the
+ * secret; failing closed is deliberate, so an unmasked summary is never produced.
  * @param junitXml The report text, or `undefined` when no file exists (see `readJunitFile`).
  */
 export function summarize(
@@ -104,16 +114,25 @@ export function summarize(
   const secrets = [
     ...(options.secrets ?? []),
     ...(found === undefined ? [] : [found]),
-  ];
-  const scrub = (text: string): string =>
-    secrets.reduce((out, secret) => redact(out, secret), cleanText(text));
+  ].filter((secret) => secret !== '');
+  if (secrets.length === 0 || secrets.length > MAX_SECRETS)
+    throw new TapflowRunError(
+      'invalid_input',
+      `summarize needs 1 to ${MAX_SECRETS} secrets to mask: pass the result object of runFlows, or list the token in options.secrets.`,
+    );
+  const scrubWith =
+    (keepJoiners: boolean) =>
+    (text: string): string =>
+      neutralizeTail(redactAll(text, secrets, { keepJoiners }));
+  const scrub = scrubWith(false);
+  const scrubName = scrubWith(true);
   const summary = decide(run, readJunit(junitXml), options.expectedFlows ?? []);
   const junit: JunitState = summary.junit.available
     ? {
         ...summary.junit,
         flows: summary.junit.flows.map((flow) => ({
           ...flow,
-          name: scrub(flow.name),
+          name: scrubName(flow.name),
           ...(flow.message === undefined
             ? {}
             : { message: scrub(flow.message) }),

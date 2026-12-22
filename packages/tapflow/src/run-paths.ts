@@ -1,130 +1,117 @@
-import { lstat, realpath, rm, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { readdir, rm } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import {
+  confine,
+  lstatOrMissing,
+  realRoot,
+  within,
+  type Fail,
+} from './confine.js';
 import { TapflowRunError } from './errors.js';
 import type { RunOptions } from './run-args.js';
 
 /** Absolute, checked locations for one run. */
 export type RunPaths = {
+  /** The real path of the report directory. */
   readonly reportDir: string;
   readonly junit: string;
   readonly artifacts?: string;
+  /** The flow files, as absolute real paths under the flows root. */
+  readonly flows: readonly string[];
 };
 
-const refuse = (message: string): never => {
+const refuse: Fail = (message) => {
   throw new TapflowRunError('invalid_input', message);
 };
+const FRESH = ' Pass a dedicated, empty reportDir made for this run.';
 
-const within = (base: string, target: string, strict: boolean): boolean => {
-  const rel = relative(base, target);
-  if (rel === '') return !strict;
-  return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-};
+const FLOW_EXTENSIONS = ['.yaml', '.yml'];
 
-async function exists(
-  path: string,
-): Promise<Awaited<ReturnType<typeof lstat>> | undefined> {
-  try {
-    return await lstat(path);
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
-      return undefined;
-    return refuse('A report path cannot be inspected.');
-  }
-}
-
-/**
- * Walks `target` below `base` one component at a time with `lstat`: no component may be a symbolic link,
- * none may be named `.git`, every directory on the way must be a directory, and the last one, when it exists,
- * must be of the wanted kind. A missing component ends the walk (the rest is created by the run).
- */
-async function walk(
-  base: string,
-  target: string,
-  what: string,
-  want: 'file' | 'dir',
-): Promise<string> {
-  if (!within(base, target, true))
-    return refuse(`${what} must be inside the report directory.`);
-  const parts = relative(base, target).split(sep);
-  if (parts.some((part) => part.toLowerCase() === '.git'))
-    return refuse(`${what} must not go through a .git directory.`);
-  let current = base;
-  for (const [index, part] of parts.entries()) {
-    current = join(current, part);
-    const info = await exists(current);
-    if (info === undefined) return target;
-    if (info.isSymbolicLink())
-      return refuse(`${what} goes through a symbolic link.`);
-    const last = index === parts.length - 1;
-    if (!last && !info.isDirectory())
-      return refuse(`${what} goes through something that is not a directory.`);
-    if (last && want === 'file' && !info.isFile())
-      return refuse(`${what} exists and is not a regular file.`);
-    if (last && want === 'dir' && !info.isDirectory())
-      return refuse(`${what} exists and is not a real directory.`);
-  }
-  return target;
-}
-
-async function checkBase(reportDir: string): Promise<string> {
-  let real: string;
-  try {
-    real = await realpath(reportDir);
-    if (!(await stat(real)).isDirectory()) throw new Error('not a directory');
-  } catch {
-    return refuse('The report directory does not exist or is not a directory.');
-  }
-  const home = await realpath(homedir()).catch(() => homedir());
-  if (dirname(real) === real || real === home || reportDir === home)
-    return refuse(
-      'The report directory must not be the filesystem root or the home directory; use a directory made for this run.',
+async function checkFlows(options: RunOptions): Promise<string[]> {
+  const lexical = resolve(options.flowsRoot);
+  const root = await realRoot(options.flowsRoot, 'flowsRoot', refuse, false);
+  const found: string[] = [];
+  for (const flow of options.flows) {
+    if (!FLOW_EXTENSIONS.some((ext) => flow.endsWith(ext)))
+      refuse('Every flow file must end in .yaml or .yml.');
+    found.push(
+      await confine(root, flow, {
+        lexical,
+        what: 'A flow file',
+        kind: 'file',
+        fail: refuse,
+        noDots: true,
+        mustExist: true,
+      }),
     );
-  return real;
+  }
+  return found;
 }
 
 /**
- * Resolves and checks where a run may write.
+ * Resolves and checks where a run reads and writes.
  *
- * @remarks `reportDir` (default `cwd`, else the working directory) must be an existing directory that is not
- * the filesystem root or the home directory. It must be a directory the caller owns and that is empty or
- * fresh for this run: Tapflow writes inside `artifactsDir`, so anything planted there before the run is
- * under its hand. `junitPath` (must end in `.xml`) and `artifactsDir` must resolve strictly inside it. Every
- * component of each path below `reportDir` is inspected with `lstat`: a symbolic link (dangling or not), a
- * `.git` component, a non-directory in the middle, an existing `junitPath` that is not a regular file and an
- * existing `artifactsDir` that is not a real directory are all refused. `artifactsDir` may not equal, contain
- * or lie inside `junitPath`. A race between this check and the spawn is not closed.
+ * @remarks `reportDir` is required and must be an existing directory that is not the filesystem root or the
+ * home directory. Pass a dedicated, empty directory made for this run: Tapflow writes inside `artifactsDir`,
+ * and a path the repository picks (`pom.xml`, `build.xml`, `.github/workflows`) must never be reachable.
+ * A symbolic link given as `reportDir` is followed once; the walk and the returned paths use its real path.
+ * `junitPath` (must end in `.xml`) and `artifactsDir` are relative to it (an absolute one must be inside it).
+ * Every component below it is inspected with `lstat`: no symbolic link (dangling or not), no component that
+ * starts with a dot, nothing but directories on the way. `junitPath` must not exist, or be an empty regular
+ * file; `artifactsDir` must not exist, or be an empty directory. `artifactsDir` may not equal, contain or
+ * lie inside `junitPath`: Tapflow may clear `artifactsDir`, which would delete the report. Flow files must
+ * end in `.yaml` or `.yml` and exist under `flowsRoot` (absolute directory) by the same walk (no link, no
+ * dot-leading component); a relative flow path is relative to `flowsRoot`. A race between this check and the
+ * spawn is not closed.
  * @throws {TapflowRunError} `invalid_input`.
  */
 export async function resolveRunPaths(options: RunOptions): Promise<RunPaths> {
-  const reportDir = resolve(options.reportDir ?? options.cwd ?? '.');
-  await checkBase(reportDir);
+  const lexical = resolve(options.reportDir);
+  const reportDir = await realRoot(
+    options.reportDir,
+    'reportDir',
+    (message) => refuse(`${message}${FRESH}`),
+    true,
+  );
   if (!options.junitPath.endsWith('.xml'))
     return refuse('junitPath must end in .xml.');
-  const junit = await walk(
-    reportDir,
-    resolve(reportDir, options.junitPath),
-    'junitPath',
-    'file',
-  );
-  if (options.artifactsDir === undefined) return { reportDir, junit };
-  const artifacts = await walk(
-    reportDir,
-    resolve(reportDir, options.artifactsDir),
-    'artifactsDir',
-    'dir',
-  );
-  if (within(junit, artifacts, false) || within(artifacts, junit, false))
-    return refuse('artifactsDir and junitPath must not overlap.');
-  return { reportDir, junit, artifacts };
+  const flows = await checkFlows(options);
+  const junit = await confine(reportDir, options.junitPath, {
+    lexical,
+    what: 'junitPath',
+    kind: 'file',
+    fail: refuse,
+    noDots: true,
+  });
+  const report = await lstatOrMissing(junit, refuse);
+  if (report !== undefined && report.size > 0)
+    return refuse(`junitPath already holds data.${FRESH}`);
+  if (options.artifactsDir === undefined) return { reportDir, junit, flows };
+  const artifacts = await confine(reportDir, options.artifactsDir, {
+    lexical,
+    what: 'artifactsDir',
+    kind: 'dir',
+    fail: refuse,
+    noDots: true,
+  });
+  const [lj, la] = [junit.toLowerCase(), artifacts.toLowerCase()];
+  if (within(lj, la, false) || within(la, lj, false))
+    return refuse(
+      'artifactsDir and junitPath must not overlap: Tapflow may clear artifactsDir and delete the report.',
+    );
+  if ((await lstatOrMissing(artifacts, refuse)) !== undefined) {
+    const entries = await readdir(artifacts).catch(() => ['?']);
+    if (entries.length > 0) return refuse(`artifactsDir is not empty.${FRESH}`);
+  }
+  return { reportDir, junit, artifacts, flows };
 }
 
-/** Deletes the previous report so that a file found afterwards was written by this run. */
+/** Deletes an empty report file left in place, so that a file found afterwards was written by this run. */
 export async function removeStaleReport(junit: string): Promise<void> {
-  const info = await exists(junit);
+  const info = await lstatOrMissing(junit, refuse);
   if (info === undefined) return;
-  if (info.isSymbolicLink() || !info.isFile())
-    return refuse('junitPath exists and is not a regular file.');
+  if (info.isSymbolicLink() || !info.isFile() || info.size > 0)
+    return refuse(`junitPath is not an empty regular file.${FRESH}`);
   try {
     await rm(junit, { force: true });
   } catch {

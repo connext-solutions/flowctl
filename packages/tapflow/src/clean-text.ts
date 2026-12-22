@@ -2,6 +2,8 @@
 export type CleanOptions = {
   /** Keep line feeds and tabs (for multi-line output such as a process tail). */
   readonly keepLayout?: boolean;
+  /** Keep U+200C and U+200D (zero-width non-joiner and joiner), which spell real text such as emoji sequences and Persian. */
+  readonly keepJoiners?: boolean;
 };
 
 /** True for a character that {@link cleanText} removes: C0, DEL, C1, bidi, zero-width and separators. */
@@ -23,11 +25,12 @@ export function isInvisible(code: number): boolean {
  * (including CR, LF and tab unless `keepLayout`), DEL, C1 controls, bidirectional overrides and isolates,
  * zero-width characters and the line and paragraph separators.
  *
- * @remarks One character-code loop, linear in the input, no regular expression. Secrets are masked after
- * this runs, never before, so control characters interleaved into a token cannot hide it.
+ * @remarks One character-code loop, linear in the input, no regular expression. `redact` masks the raw text
+ * before it cleans and again after, so control characters interleaved into a token cannot hide it.
  */
 export function cleanText(text: string, options: CleanOptions = {}): string {
   const keep = options.keepLayout === true;
+  const joiners = options.keepJoiners === true;
   let out = '';
   let from = 0;
   let i = 0;
@@ -47,7 +50,8 @@ export function cleanText(text: string, options: CleanOptions = {}): string {
       from = i;
     } else if (
       isInvisible(code) &&
-      !(keep && (code === 0x0a || code === 0x09))
+      !(keep && (code === 0x0a || code === 0x09)) &&
+      !(joiners && (code === 0x200c || code === 0x200d))
     ) {
       out += text.slice(from, i);
       i += 1;

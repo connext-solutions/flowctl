@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { rememberSecret } from '../src/secret-of.js';
+
 import {
   JunitParseError,
   MAX_JUNIT_BYTES,
@@ -9,16 +11,19 @@ import {
 
 const wrap = (body: string, attrs = ''): string =>
   `<testsuites><testsuite ${attrs}>${body}</testsuite></testsuites>`;
-const ok: RunResult = {
-  outcome: 'passed',
-  exitCode: 0,
-  signal: null,
-  timedOut: false,
-  aborted: false,
-  durationMs: 1,
-  stdoutTail: '',
-  stderrTail: '',
-};
+const ok: RunResult = rememberSecret(
+  {
+    outcome: 'passed',
+    exitCode: 0,
+    signal: null,
+    timedOut: false,
+    aborted: false,
+    durationMs: 1,
+    stdoutTail: '',
+    stderrTail: '',
+  },
+  'tflw_pat_testsecret0000',
+);
 const kind = (xml: string): unknown => {
   try {
     parseJunitReport(xml);

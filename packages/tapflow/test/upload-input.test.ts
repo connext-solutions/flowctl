@@ -47,7 +47,12 @@ const kindOf = async (p: Promise<unknown>): Promise<TapflowUploadError> => {
 describe('uploadBuild input checks (nothing is sent)', () => {
   it('refuses an .ipa with a simulator hint and sends nothing', async () => {
     const error = await kindOf(
-      uploadBuild({ relayUrl: relay, token: TOKEN, file: await make('a.ipa') }),
+      uploadBuild({
+        buildRoot: dir,
+        relayUrl: relay,
+        token: TOKEN,
+        file: await make('a.ipa'),
+      }),
     );
     expect(error.kind).toBe('unsupported_file');
     expect(error.message).toMatch(/simulator/);
@@ -58,6 +63,7 @@ describe('uploadBuild input checks (nothing is sent)', () => {
       (
         await kindOf(
           uploadBuild({
+            buildRoot: dir,
             relayUrl: relay,
             token: TOKEN,
             file: await make('a.zip'),
@@ -69,6 +75,7 @@ describe('uploadBuild input checks (nothing is sent)', () => {
       (
         await kindOf(
           uploadBuild({
+            buildRoot: dir,
             relayUrl: relay,
             token: TOKEN,
             file: join(dir, 'none.apk'),
@@ -81,6 +88,7 @@ describe('uploadBuild input checks (nothing is sent)', () => {
       (
         await kindOf(
           uploadBuild({
+            buildRoot: dir,
             relayUrl: relay,
             token: TOKEN,
             file: join(dir, 'd.apk'),
@@ -92,6 +100,7 @@ describe('uploadBuild input checks (nothing is sent)', () => {
       (
         await kindOf(
           uploadBuild({
+            buildRoot: dir,
             relayUrl: relay,
             token: TOKEN,
             file: await make('e.apk', ''),
@@ -106,8 +115,16 @@ describe('uploadBuild input checks (nothing is sent)', () => {
     const link = join(dir, 'link.apk');
     await symlink(real, link);
     expect(
-      (await kindOf(uploadBuild({ relayUrl: relay, token: TOKEN, file: link })))
-        .kind,
+      (
+        await kindOf(
+          uploadBuild({
+            buildRoot: dir,
+            relayUrl: relay,
+            token: TOKEN,
+            file: link,
+          }),
+        )
+      ).kind,
     ).toBe('invalid_input');
   });
 
@@ -115,7 +132,11 @@ describe('uploadBuild input checks (nothing is sent)', () => {
     const file = await make('big.apk');
     await truncate(file, MAX_BUILD_BYTES + 1);
     expect(
-      (await kindOf(uploadBuild({ relayUrl: relay, token: TOKEN, file }))).kind,
+      (
+        await kindOf(
+          uploadBuild({ buildRoot: dir, relayUrl: relay, token: TOKEN, file }),
+        )
+      ).kind,
     ).toBe('file_too_large');
   });
 
@@ -123,19 +144,36 @@ describe('uploadBuild input checks (nothing is sent)', () => {
     const file = await make('a.apk');
     const base = { relayUrl: relay, token: TOKEN, file };
     expect(
-      (await kindOf(uploadBuild({ ...base, label: 'x'.repeat(101) }))).kind,
+      (
+        await kindOf(
+          uploadBuild({ buildRoot: dir, ...base, label: 'x'.repeat(101) }),
+        )
+      ).kind,
     ).toBe('invalid_input');
-    expect((await kindOf(uploadBuild({ ...base, label: 'a\nb' }))).kind).toBe(
-      'invalid_input',
-    );
     expect(
-      (await kindOf(uploadBuild({ ...base, status: 'Nope' as 'Done' }))).kind,
+      (await kindOf(uploadBuild({ buildRoot: dir, ...base, label: 'a\nb' })))
+        .kind,
     ).toBe('invalid_input');
-    expect((await kindOf(uploadBuild({ ...base, token: '' }))).kind).toBe(
-      'invalid_input',
-    );
+    for (const label of ['a\u009bb', 'a\u202eb', 'a\u200bb'])
+      expect(
+        (await kindOf(uploadBuild({ buildRoot: dir, ...base, label }))).kind,
+      ).toBe('invalid_input');
     expect(
-      (await kindOf(uploadBuild({ ...base, relayUrl: 'ws://u:p@host' }))).kind,
+      (
+        await kindOf(
+          uploadBuild({ buildRoot: dir, ...base, status: 'Nope' as 'Done' }),
+        )
+      ).kind,
+    ).toBe('invalid_input');
+    expect(
+      (await kindOf(uploadBuild({ buildRoot: dir, ...base, token: '' }))).kind,
+    ).toBe('invalid_input');
+    expect(
+      (
+        await kindOf(
+          uploadBuild({ buildRoot: dir, ...base, relayUrl: 'ws://u:p@host' }),
+        )
+      ).kind,
     ).toBe('invalid_input');
   });
 
@@ -145,7 +183,13 @@ describe('uploadBuild input checks (nothing is sent)', () => {
       expect(
         (
           await kindOf(
-            uploadBuild({ relayUrl: relay, token: TOKEN, file, timeoutMs }),
+            uploadBuild({
+              buildRoot: dir,
+              relayUrl: relay,
+              token: TOKEN,
+              file,
+              timeoutMs,
+            }),
           )
         ).kind,
       ).toBe('invalid_input');
@@ -155,7 +199,11 @@ describe('uploadBuild input checks (nothing is sent)', () => {
     const file = await make('q.apk');
     for (const relayUrl of ['ws://h?a=1', 'ws://h#x', 'ws://h/?'])
       expect(
-        (await kindOf(uploadBuild({ relayUrl, token: TOKEN, file }))).kind,
+        (
+          await kindOf(
+            uploadBuild({ buildRoot: dir, relayUrl, token: TOKEN, file }),
+          )
+        ).kind,
       ).toBe('invalid_input');
   });
 
@@ -163,7 +211,12 @@ describe('uploadBuild input checks (nothing is sent)', () => {
     const real = await make('r2.apk');
     await symlink(real, join(dir, 'l2.apk'));
     const error = await kindOf(
-      uploadBuild({ relayUrl: relay, token: TOKEN, file: join(dir, 'l2.apk') }),
+      uploadBuild({
+        buildRoot: dir,
+        relayUrl: relay,
+        token: TOKEN,
+        file: join(dir, 'l2.apk'),
+      }),
     );
     expect(error.message).toMatch(/symbolic link/);
   });
@@ -173,7 +226,12 @@ describe('uploadBuild input checks (nothing is sent)', () => {
     execFileSync('mkfifo', [fifo]);
     const started = Date.now();
     const error = await kindOf(
-      uploadBuild({ relayUrl: relay, token: TOKEN, file: fifo }),
+      uploadBuild({
+        buildRoot: dir,
+        relayUrl: relay,
+        token: TOKEN,
+        file: fifo,
+      }),
     );
     expect(error.kind).toBe('invalid_input');
     expect(Date.now() - started).toBeLessThan(500);
@@ -185,6 +243,7 @@ describe('uploadBuild input checks (nothing is sent)', () => {
     try {
       const error = await kindOf(
         uploadBuild({
+          buildRoot: dir,
           relayUrl: relay,
           token: TOKEN,
           file: await make('w.apk'),

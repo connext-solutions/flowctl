@@ -1,4 +1,5 @@
 import { cleanText, isInvisible, type CleanOptions } from './clean-text.js';
+import { TapflowRunError } from './errors.js';
 
 const WINDOW = 8;
 const HEAD = 6;
@@ -71,7 +72,7 @@ export function secretForms(secret: string): string[] {
   return [...forms].filter((form) => form !== '');
 }
 
-function buildMatcher(secret: string): Matcher {
+function buildMatcher(secrets: readonly string[]): Matcher {
   const windows = new Map<string, Hit[]>();
   const add = (form: string, offset: number, length: number): void => {
     const key = form.slice(offset, offset + length);
@@ -79,7 +80,7 @@ function buildMatcher(secret: string): Matcher {
     if (list === undefined) windows.set(key, [{ form, offset }]);
     else list.push({ form, offset });
   };
-  for (const form of secretForms(secret)) {
+  for (const form of secrets.flatMap(secretForms)) {
     if (form.length <= WINDOW) add(form, 0, form.length);
     else {
       for (let s = 0; s + WINDOW <= form.length; s += 1) add(form, s, WINDOW);
@@ -91,12 +92,21 @@ function buildMatcher(secret: string): Matcher {
   return { windows, lengths, starts };
 }
 
-let cached: { secret: string; matcher: Matcher } | undefined;
+const MAX_CACHED = 8;
+/** The most secrets one masking call takes. */
+export const MAX_SECRETS = 8;
+const cache = new Map<string, Matcher>();
 
-function matcherFor(secret: string): Matcher {
-  if (cached?.secret === secret) return cached.matcher;
-  const matcher = buildMatcher(secret);
-  cached = { secret, matcher };
+function matcherFor(secrets: readonly string[]): Matcher {
+  const key = secrets.join('\0');
+  const hit = cache.get(key);
+  if (hit !== undefined) return hit;
+  const matcher = buildMatcher(secrets);
+  if (cache.size >= MAX_CACHED) {
+    const oldest = cache.keys().next();
+    if (oldest.done !== true) cache.delete(oldest.value);
+  }
+  cache.set(key, matcher);
   return matcher;
 }
 
@@ -188,7 +198,14 @@ function mask(text: string, matcher: Matcher): string {
 /**
  * Masks the secret in `text` with `***`.
  *
- * @remarks Two passes: on the raw text first (so an escape sequence in front of the token cannot swallow its
+ * @throws {TapflowRunError} `invalid_input` for an empty secret: masking with nothing to mask is a bug in the
+ * caller, never a silent pass-through.
+ * @remarks It covers an ACCIDENTAL echo of the token, not a deliberate disguise. Not recognised: a lower-cased
+ * token, `+` for a space, double URL-encoding, all-percent encoding of every character, `\\uXXXX`, `\\xNN` and
+ * `0x` escapes, colon- or comma-separated hex or decimal lists, zero-padded or named entities, ROT13, reversed
+ * text, separators other than white space and combining marks, and a token split between two streams.
+ *
+ * Two passes: on the raw text first (so an escape sequence in front of the token cannot swallow its
  * head), then on the cleaned text (`cleanText`: control characters, ANSI, zero-width characters removed). Each
  * pass ignores white space, control characters and combining marks between characters, so a token woven with
  * them is still found. Every spelling of {@link secretForms} is masked, and so is every run of at least 8
@@ -204,8 +221,32 @@ export function redact(
   secret: string,
   options: CleanOptions = {},
 ): string {
-  if (secret === '') return cleanText(text, options);
-  const matcher = matcherFor(secret);
+  return redactAll(text, [secret], options);
+}
+
+/**
+ * Masks several secrets in one pass: as {@link redact}, with the windows of every secret in one matcher.
+ *
+ * @remarks The matcher is cached per list of secrets (the last 8 lists), so masking thousands of strings with
+ * the same secrets builds it once. At most {@link MAX_SECRETS} secrets.
+ * @throws {TapflowRunError} `invalid_input` for no secret, an empty one, or more than {@link MAX_SECRETS}.
+ */
+export function redactAll(
+  text: string,
+  secrets: readonly string[],
+  options: CleanOptions = {},
+): string {
+  if (secrets.length === 0 || secrets.some((secret) => secret === ''))
+    throw new TapflowRunError(
+      'invalid_input',
+      'Masking needs at least one non-empty secret; an empty one would leave the text unmasked.',
+    );
+  if (secrets.length > MAX_SECRETS)
+    throw new TapflowRunError(
+      'invalid_input',
+      `Give at most ${MAX_SECRETS} secrets to mask.`,
+    );
+  const matcher = matcherFor(secrets);
   return mask(cleanText(mask(text, matcher), options), matcher);
 }
 

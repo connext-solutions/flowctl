@@ -49,7 +49,7 @@ describe('redact', () => {
     expect(redact('a tflw_pat_x b tflw_pat_x', 'tflw_pat_x')).toBe(
       'a *** b ***',
     );
-    expect(redact('keep', '')).toBe('keep');
+    expect(() => redact('keep', '')).toThrow(TapflowRunError);
   });
 });
 

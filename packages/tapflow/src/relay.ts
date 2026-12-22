@@ -29,14 +29,26 @@ export function isTimerMs(value: unknown): value is number {
 /** Build ids and the like: a safe, short token that cannot be read as an option. */
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 
-/** True when `token` can be used: not empty and free of control characters (C0, DEL, C1). */
+/** The shortest token accepted; real `tflw_pat_` tokens are much longer. */
+export const MIN_TOKEN_LENGTH = 16;
+/** The longest token accepted. */
+export const MAX_TOKEN_LENGTH = 512;
+
+/**
+ * True when `token` can be used: {@link MIN_TOKEN_LENGTH} to {@link MAX_TOKEN_LENGTH} characters, with no white space,
+ * separator, combining mark, control or format character (so it cannot be woven into text unnoticed).
+ */
 export function isUsableToken(token: string): boolean {
-  return token !== '' && !/\p{Cc}/u.test(token);
+  return (
+    token.length >= MIN_TOKEN_LENGTH &&
+    token.length <= MAX_TOKEN_LENGTH &&
+    !/[\s\p{Z}\p{M}\p{Cc}\p{Cf}]/u.test(token)
+  );
 }
 
 /** Message of every error that refuses a token; it never echoes the token. */
 export const TOKEN_REFUSED =
-  'The Tapflow token is empty or holds control characters; pass it exactly as issued.';
+  'The Tapflow token is too short, too long, or holds white space, control or invisible characters; pass it exactly as issued.';
 
 /**
  * Parses a relay URL into its HTTP and WebSocket forms.

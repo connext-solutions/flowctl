@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runFlows, summarize, type RunOptions } from '../src/index.js';
+import { flowsRoot } from './fake-child.js';
 import { writeFakeTapflow } from './fake-tapflow.js';
 
 const TOKEN = 'tflw_pat_supersecret';
-const baseOptions: RunOptions = {
+const baseOptions: Omit<RunOptions, 'reportDir' | 'flowsRoot'> = {
   relayUrl: 'ws://relay.lan:8080',
   token: TOKEN,
   device: 'iPhone 15',
@@ -21,7 +22,11 @@ const baseOptions: RunOptions = {
 describe('runFlows with a fake tapflow executable', () => {
   let dir = '';
   let bin = '';
-  const base = (): RunOptions => ({ ...baseOptions, reportDir: dir });
+  const base = (): RunOptions => ({
+    ...baseOptions,
+    reportDir: dir,
+    flowsRoot,
+  });
   const env = (mode: string): Record<string, string> => {
     writeFileSync(join(dir, 'mode'), mode);
     return { PATH: process.env.PATH ?? '' };

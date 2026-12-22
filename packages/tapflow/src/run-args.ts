@@ -27,8 +27,12 @@ export type RunOptions = {
   readonly tapflowBin?: string;
   readonly timeoutMs: number;
   readonly env: Record<string, string | undefined>;
+  /** Working directory of the child; it never decides where reports go. */
   readonly cwd?: string;
-  readonly reportDir?: string;
+  /** Required: a dedicated, empty directory made for this run (see `resolveRunPaths`). */
+  readonly reportDir: string;
+  /** Required: the absolute directory the flow files must be inside. */
+  readonly flowsRoot: string;
   readonly signal?: AbortSignal;
   readonly killGraceMs?: number;
   readonly drainMs?: number;
@@ -84,6 +88,14 @@ export function assertOptions(options: RunOptions): void {
     throw new TapflowRunError('invalid_input', message);
   };
   if (!isUsableToken(options.token)) fail(TOKEN_REFUSED);
+  if (typeof options.reportDir !== 'string' || options.reportDir === '')
+    fail(
+      'reportDir is required: pass a dedicated, empty directory made for this run.',
+    );
+  if (typeof options.flowsRoot !== 'string' || options.flowsRoot === '')
+    fail(
+      'flowsRoot is required: pass the absolute directory the flow files are in.',
+    );
   if (options.flows.length === 0 || options.flows.length > MAX_FLOWS)
     fail(`Give between 1 and ${MAX_FLOWS} flow files.`);
   const paths = [

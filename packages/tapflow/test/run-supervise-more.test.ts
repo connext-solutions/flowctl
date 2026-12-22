@@ -19,7 +19,7 @@ describe('drainMs is independent of killGraceMs', () => {
     run.child.emit('exit', 0, null);
     const started = Date.now();
     expect(await run.result).toMatchObject({ outcome: 'passed', exitCode: 0 });
-    expect(Date.now() - started).toBeLessThan(3000);
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 
   it('refuses a drainMs that is not a timer value', async () => {

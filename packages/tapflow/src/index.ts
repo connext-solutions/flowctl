@@ -11,7 +11,7 @@ export type {
   JunitReport,
 } from './junit-types.js';
 export { cleanText } from './clean-text.js';
-export { redact, safeReason } from './redact.js';
+export { MAX_SECRETS, redact, redactAll, safeReason } from './redact.js';
 export { relayAddress } from './relay.js';
 export { neutralizeTail } from './tail.js';
 export type { RelayAddress } from './relay.js';

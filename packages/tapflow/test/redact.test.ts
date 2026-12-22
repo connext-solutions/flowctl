@@ -87,6 +87,10 @@ describe('Tail masks before cleaning and neutralises command lines', () => {
     ['::stop-commands::tok', '\u2502 ::stop-commands::tok'],
     ['##[error]x', '\u2502 ##[error]x'],
     ['  ::error::x', '\u2502   ::error::x'],
+    ['--- fold', '\u2502 --- fold'],
+    ['+++ open', '\u2502 +++ open'],
+    ['~~~ x', '\u2502 ~~~ x'],
+    ['^^^ +++', '\u2502 ^^^ +++'],
     ['a ::not at start', 'a ::not at start'],
   ])('neutralizeTail %j', (line, expected) => {
     expect(neutralizeTail(`ok\n${line}\nok`)).toBe(`ok\n${expected}\nok`);

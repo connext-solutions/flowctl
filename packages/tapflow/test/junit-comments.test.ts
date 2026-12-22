@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { rememberSecret } from '../src/secret-of.js';
+
 import {
   JunitParseError,
   parseJunitReport,
@@ -15,16 +17,19 @@ const kind = (xml: string): string => {
   }
 };
 const wrap = (inner: string): string => `<testsuite>${inner}</testsuite>`;
-const run: RunResult = {
-  outcome: 'passed',
-  exitCode: 0,
-  signal: null,
-  timedOut: false,
-  aborted: false,
-  durationMs: 1,
-  stdoutTail: '',
-  stderrTail: '',
-};
+const run: RunResult = rememberSecret(
+  {
+    outcome: 'passed',
+    exitCode: 0,
+    signal: null,
+    timedOut: false,
+    aborted: false,
+    durationMs: 1,
+    stdoutTail: '',
+    stderrTail: '',
+  },
+  'tflw_pat_testsecret0000',
+);
 
 describe('comments must be well formed', () => {
   it('does not let an invalid comment hide a failure', () => {
@@ -77,7 +82,13 @@ describe('long failure messages keep the per-flow detail', () => {
     expect(report.flows.map((f) => f.status)).toEqual(['failed', 'passed']);
     expect(report.flows[0]?.message?.length).toBeLessThan(510);
     expect(
-      summarize({ ...run, outcome: 'failed', exitCode: 1 }, xml).counts.failed,
+      summarize(
+        rememberSecret(
+          { ...run, outcome: 'failed', exitCode: 1 },
+          'tflw_pat_testsecret0000',
+        ),
+        xml,
+      ).counts.failed,
     ).toBe(1);
   });
 

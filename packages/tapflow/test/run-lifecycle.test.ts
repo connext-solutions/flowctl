@@ -240,10 +240,10 @@ describe('runFlows lifecycle', () => {
     expect(run.child.kills).toEqual([]);
   });
 
-  it('deletes a stale report before spawning', async () => {
+  it('deletes an empty leftover report before spawning', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tapflow-stale-'));
     const junitPath = join(dir, 'junit.xml');
-    await writeFile(junitPath, '<testsuite><testcase name="old"/></testsuite>');
+    await writeFile(junitPath, '');
     const run = start({ junitPath, reportDir: dir });
     await run.spawned;
     expect(existsSync(junitPath)).toBe(false);

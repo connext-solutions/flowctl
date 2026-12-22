@@ -10,10 +10,14 @@ import { clean, decode, readAttrs, readTag, toCount } from './junit-scan.js';
 
 /** A testcase name is compared as written: one that cleaning or trimming would change is refused. */
 function exactName(raw: string): string {
-  if (cleanText(raw) !== raw || raw.trim() !== raw)
+  if (
+    raw === '' ||
+    cleanText(raw, { keepJoiners: true }) !== raw ||
+    raw.trim() !== raw
+  )
     bad(
       'malformed',
-      'A testcase name has surrounding white space, control or invisible characters.',
+      'A testcase name is empty, or has surrounding white space, control or invisible characters.',
     );
   return raw;
 }
@@ -49,7 +53,7 @@ type Child = { status: FlowStatus; message: string; text: string };
  * limited to 8 KB and 64 attributes, and no regular expression runs over the document, so the work is
  * linear in the input (cap 512 KB). A DOCTYPE or entity declaration outside a comment or CDATA is refused:
  * nothing is expanded, so no XXE and no billion laughs; only the five predefined and numeric references are
- * decoded. Messages are cleaned (`cleanText`) and cut to 500 characters. A testcase name is never normalised: one with surrounding white space or a control, bidi or zero-width character (entities included) makes the report `malformed`, so it cannot be folded into the name of another flow. Namespace prefixes are
+ * decoded. Messages are cleaned (`cleanText`) and cut to 500 characters. A testcase name is never normalised: one that is empty, has surrounding white space, or holds a control, bidi or zero-width character (entities included) makes the report `malformed`, so it cannot be folded into the name of another flow. U+200C and U+200D are allowed: they spell real text (emoji sequences, Persian, Hindi, Malayalam). Namespace prefixes are
  * ignored (`x:failure` is a failure).
  *
  * What the report may claim is checked so a tolerant reader cannot hide a failure: `tests`, `failures`,
@@ -58,6 +62,8 @@ type Child = { status: FlowStatus; message: string; text: string };
  * whose `tests` is higher than the testcases inside it is `inconsistent` (a flow went missing), a lower
  * number is accepted (retries). `suiteFailures` counts `failure`/`error` elements outside a testcase and
  * `failures`/`errors` attributes above zero, which are never lowered by the testcases.
+ * The result is NOT masked or neutralised: names and messages come straight from the report. Do not print
+ * them; use `summarize`, which does both.
  * @throws {JunitParseError} `too_large`, `doctype`, `malformed`, `inconsistent` or `no_testcases`.
  */
 export function parseJunitReport(xml: string): JunitReport {

@@ -36,6 +36,7 @@ describe('openRegularFile refuses shared and unsupported files', () => {
     await writeFile(file, 'x');
     await link(file, join(dir, 'b.apk'));
     const error = await uploadBuild({
+      buildRoot: dir,
       relayUrl: 'ws://127.0.0.1:1',
       token: 'tflw_pat_abcdefgh',
       file,

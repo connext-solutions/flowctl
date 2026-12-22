@@ -1,21 +1,28 @@
 import { describe, expect, it } from 'vitest';
+import { rememberSecret } from '../src/secret-of.js';
+
 import {
   summarize,
+  TapflowRunError,
   type RunResult,
   type SummarizeOptions,
 } from '../src/index.js';
 
-const run = (patch: Partial<RunResult> = {}): RunResult => ({
-  outcome: 'passed',
-  exitCode: 0,
-  signal: null,
-  timedOut: false,
-  aborted: false,
-  durationMs: 1,
-  stdoutTail: '',
-  stderrTail: '',
-  ...patch,
-});
+const run = (patch: Partial<RunResult> = {}): RunResult =>
+  rememberSecret(
+    {
+      outcome: 'passed',
+      exitCode: 0,
+      signal: null,
+      timedOut: false,
+      aborted: false,
+      durationMs: 1,
+      stdoutTail: '',
+      stderrTail: '',
+      ...patch,
+    },
+    'tflw_pat_testsecret0000',
+  );
 const wrap = (inner: string): string => `<testsuite>${inner}</testsuite>`;
 const pass = (name: string): string => `<testcase name="${name}"/>`;
 const skip = (name: string): string =>
@@ -121,7 +128,23 @@ describe('summarize masks secrets in every string', () => {
 
   it('masks the run token without being told when the result comes from runFlows', async () => {
     const { runFlows } = await import('../src/index.js');
-    const { base, FakeChild } = await import('./fake-child.js');
+    const { base } = await import('./fake-child.js');
+    const result = await runFlows({
+      ...base,
+      token,
+      spawnImpl: () => {
+        throw new Error(`spawn failed for ${token}`);
+      },
+    });
+    expect(result.outcome).toBe('error');
+    const s = summarize(result, xml);
+    expect(s.hint).toMatch(/withheld/);
+    expect(JSON.stringify(s)).not.toContain('Zq3xK9');
+  });
+
+  it('fails closed for a copy that lost the secret, and for an empty or missing list', async () => {
+    const { runFlows } = await import('../src/index.js');
+    const { base } = await import('./fake-child.js');
     const result = await runFlows({
       ...base,
       token,
@@ -129,12 +152,29 @@ describe('summarize masks secrets in every string', () => {
         throw new Error('nope');
       },
     });
-    expect(result.outcome).toBe('error');
-    const s = summarize({ ...result, hint: `x ${token}` }, xml);
-    expect(JSON.stringify(s)).toContain('Zq3xK9');
-    const known = summarize(Object.assign(result, {}), xml);
-    expect(JSON.stringify(known)).not.toContain('Zq3xK9');
-    expect(FakeChild).toBeDefined();
+    for (const copy of [
+      { ...result },
+      structuredClone(result),
+      JSON.parse(JSON.stringify(result)) as RunResult,
+    ])
+      expect(() => summarize(copy, xml)).toThrow(TapflowRunError);
+    expect(() => summarize({ ...result }, xml, { secrets: [] })).toThrow(
+      TapflowRunError,
+    );
+    expect(() => summarize({ ...result }, xml, { secrets: [''] })).toThrow(
+      TapflowRunError,
+    );
+    expect(() =>
+      summarize({ ...result }, xml, {
+        secrets: Array.from(
+          { length: 9 },
+          (_v, i) => `tflw_pat_secret${i}00000`,
+        ),
+      }),
+    ).toThrow(TapflowRunError);
+    expect(summarize({ ...result }, xml, { secrets: [token] }).verdict).toBe(
+      'failed',
+    );
   });
 });
 

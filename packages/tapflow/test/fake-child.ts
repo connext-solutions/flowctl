@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -14,6 +14,10 @@ import {
 export const TOKEN = 'tflw_pat_supersecret';
 
 export const reportDir = mkdtempSync(join(tmpdir(), 'tapflow-fake-'));
+export const flowsRoot = mkdtempSync(join(tmpdir(), 'tapflow-flows-'));
+mkdirSync(join(flowsRoot, 'flows'));
+for (const name of ['login', 'pay'])
+  writeFileSync(join(flowsRoot, 'flows', `${name}.yaml`), 'steps: []\n');
 
 export const base: RunOptions = {
   relayUrl: 'ws://relay.lan:8080',
@@ -23,6 +27,7 @@ export const base: RunOptions = {
   flows: ['flows/login.yaml', 'flows/pay.yaml'],
   junitPath: 'junit.xml',
   reportDir,
+  flowsRoot,
   timeoutMs: 5000,
   env: { PATH: '/usr/bin' },
 };

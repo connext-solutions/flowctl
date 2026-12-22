@@ -5,12 +5,14 @@ import { redact } from './redact.js';
 export const TAIL_CHARS = 16 * 1024;
 const WINDOW_CHARS = TAIL_CHARS * 4;
 const MARKER = '\u2502 ';
+const COMMAND_STARTS = ['::', '##', '---', '+++', '~~~', '^^^'];
 
 /**
  * Prefixes every line that a CI system could read as a command with a visible marker.
  *
  * @remarks GitHub Actions workflow commands start a line with `::` (`::add-mask::`, `::stop-commands::`,
- * `::error::`), Azure Pipelines and TeamCity-style commands with `##` (`##[error]`, `##vso[`). A line whose
+ * `::error::`), Azure Pipelines and TeamCity-style commands with `##` (`##[error]`, `##vso[`),
+ * Buildkite fold and expand markers with `---`, `+++`, `~~~` and `^^^ +++`. A line whose
  * first non-blank characters are one of these gets `"\u2502 "` in front, so printing it to a build log cannot
  * issue a command. Anything that prints a tail to a CI log must use this (the tails of {@link RunResult}
  * already do).
@@ -20,7 +22,7 @@ export function neutralizeTail(text: string): string {
     .split('\n')
     .map((line) => {
       const head = line.trimStart();
-      return head.startsWith('::') || head.startsWith('##')
+      return COMMAND_STARTS.some((start) => head.startsWith(start))
         ? `${MARKER}${line}`
         : line;
     })

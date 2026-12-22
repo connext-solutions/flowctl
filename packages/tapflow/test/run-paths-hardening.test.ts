@@ -1,4 +1,12 @@
-import { link, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  link,
+  mkdir,
+  realpath,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -87,8 +95,9 @@ describe('every component of a report path is inspected', () => {
       junitPath: 'out/r.xml',
       artifactsDir: 'shots',
     });
-    expect(result.junitPath).toBe(join(dir, 'out/r.xml'));
-    expect(result.artifactsDir).toBe(join(dir, 'shots'));
+    const real = await realpath(dir);
+    expect(result.junitPath).toBe(join(real, 'out/r.xml'));
+    expect(result.artifactsDir).toBe(join(real, 'shots'));
   });
 });
 
@@ -107,11 +116,26 @@ describe('the report directory itself', () => {
 describe('a stale or hard-linked report', () => {
   it('removes the old report, and a hard link only unlinks it', async () => {
     const victim = join(outside, 'victim.xml');
-    await writeFile(victim, 'keep');
+    await writeFile(victim, '');
     await link(victim, join(dir, 'junit.xml'));
     await runFlows({ ...base, reportDir: dir, spawnImpl });
     expect(existsSync(join(dir, 'junit.xml'))).toBe(false);
     expect(existsSync(victim)).toBe(true);
+  });
+});
+
+describe('a pre-aborted run leaves the directory alone', () => {
+  it('keeps an empty leftover report and does not spawn', async () => {
+    await writeFile(join(dir, 'junit.xml'), '');
+    const result = await runFlows({
+      ...base,
+      reportDir: dir,
+      spawnImpl,
+      signal: AbortSignal.abort(),
+    });
+    expect(result).toMatchObject({ outcome: 'cancelled', aborted: true });
+    expect(existsSync(join(dir, 'junit.xml'))).toBe(true);
+    expect(spawned).toBe(0);
   });
 });
 

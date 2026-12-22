@@ -83,11 +83,13 @@ export type RunResult = {
  * never from a repository's own configuration without review: they decide what is executed and where the
  * token is sent.
  *
- * Paths: `junitPath` (must end in `.xml`) and `artifactsDir` are relative to `reportDir` (default `cwd`) and
- * must resolve inside it, with every component checked; see `resolveRunPaths`. `reportDir` must be a directory
- * the caller owns, empty or fresh for this run: Tapflow writes inside `artifactsDir`. The file at `junitPath`
- * is deleted before the spawn (a hard link is removed, not followed), so a report found afterwards was
- * written by this run. The result carries the resolved absolute `junitPath` and `artifactsDir`.
+ * Paths: `junitPath` (must end in `.xml`) and `artifactsDir` are relative to the required `reportDir`, which
+ * must be a dedicated, empty directory made for this run (there is no fallback to `cwd`); every component is
+ * checked, none may start with a dot, `artifactsDir` must be new or empty, `junitPath` new or an empty file,
+ * and `junitPath` may not lie inside `artifactsDir`. See `resolveRunPaths`. Flow files must exist under the
+ * required `flowsRoot`, end in `.yaml`/`.yml` and are passed to Tapflow as absolute real paths. The result
+ * carries the resolved absolute `junitPath` and `artifactsDir` (`artifactsDir` only when one was given; both
+ * are absent for no run at all) and is resolved before an abort is honoured.
  *
  * The tails are cleaned, masked and neutralised (see `neutralizeTail`); a consumer that prints anything else
  * from the run to a CI log must do the same.
@@ -153,19 +155,9 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
       options.token,
     );
   };
-  if (isAborted())
-    return finishResult({
-      exitCode: null,
-      signal: null,
-      timedOut: false,
-      aborted: true,
-      outcome: 'cancelled',
-      hint: 'The run was cancelled before tapflow started.',
-    });
   const paths = await resolveRunPaths(options);
-  await removeStaleReport(paths.junit);
-  if (isAborted())
-    return finishResult({
+  const cancelledEarly = (): RunResult =>
+    finishResult({
       exitCode: null,
       signal: null,
       timedOut: false,
@@ -174,6 +166,9 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
       hint: 'The run was cancelled before tapflow started.',
       paths,
     });
+  if (isAborted()) return cancelledEarly();
+  await removeStaleReport(paths.junit);
+  if (isAborted()) return cancelledEarly();
   const budget = AbortSignal.timeout(options.timeoutMs);
   const base: SpawnArgs = {
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
@@ -185,6 +180,7 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
   const args = buildArgs(
     {
       ...options,
+      flows: paths.flows,
       junitPath: paths.junit,
       ...(paths.artifacts === undefined
         ? {}

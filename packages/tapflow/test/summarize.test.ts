@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import { rememberSecret } from '../src/secret-of.js';
+
 import { summarize, type RunResult } from '../src/index.js';
 
-const run = (patch: Partial<RunResult>): RunResult => ({
-  outcome: 'passed',
-  exitCode: 0,
-  signal: null,
-  timedOut: false,
-  aborted: false,
-  durationMs: 1,
-  stdoutTail: '',
-  stderrTail: '',
-  ...patch,
-});
+const run = (patch: Partial<RunResult>): RunResult =>
+  rememberSecret(
+    {
+      outcome: 'passed',
+      exitCode: 0,
+      signal: null,
+      timedOut: false,
+      aborted: false,
+      durationMs: 1,
+      stdoutTail: '',
+      stderrTail: '',
+      ...patch,
+    },
+    'tflw_pat_testsecret0000',
+  );
 const ok = '<testsuite><testcase name="a"/></testsuite>';
 const bad =
   '<testsuite><testcase name="a"/><testcase name="b"><failure message="x"/></testcase></testsuite>';
