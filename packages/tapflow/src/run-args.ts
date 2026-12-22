@@ -3,6 +3,7 @@ import { hasControl } from './relay.js';
 import type { SpawnFn } from './run.js';
 
 const MAX_FLOWS = 200;
+const DEVICE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._ :()-]{0,127}$/;
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 
 /** How a `tapflow flow run` ended. */
@@ -45,19 +46,15 @@ export function buildArgs(options: RunOptions, relayWs: string): string[] {
   const args = [
     'flow',
     'run',
-    ...options.flows,
-    '--relay',
-    relayWs,
-    '--device',
-    options.device,
-    '--build',
-    options.buildId,
-    '--junit',
-    options.junitPath,
+    `--relay=${relayWs}`,
+    `--device=${options.device}`,
+    `--build=${options.buildId}`,
+    `--junit=${options.junitPath}`,
   ];
   if (options.artifactsDir !== undefined)
-    args.push('--artifacts', options.artifactsDir);
+    args.push(`--artifacts=${options.artifactsDir}`);
   if (options.record === false) args.push('--no-record');
+  args.push('--', ...options.flows);
   return args;
 }
 
@@ -77,13 +74,9 @@ export function assertOptions(options: RunOptions): void {
     fail(
       'Flow, report and artifact paths must be non-empty, must not start with "-" and must not hold control characters.',
     );
-  if (
-    options.device === '' ||
-    options.device.startsWith('-') ||
-    hasControl(options.device)
-  )
+  if (!DEVICE_PATTERN.test(options.device))
     fail(
-      'The device name must be non-empty, must not start with "-" and must not hold control characters.',
+      'The device name must be 1 to 128 characters of letters, digits, spaces and . _ : ( ) -, starting with a letter or digit.',
     );
   if (!ID_PATTERN.test(options.buildId))
     fail('The build id has an unexpected format.');

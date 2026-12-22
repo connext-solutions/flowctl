@@ -44,10 +44,9 @@ export function readJunit(xml: string | undefined): JunitState {
  *
  * @remarks The rule, in order: a `cancelled` outcome stays `cancelled`; exit code 1, or any flow that
  * `failed` or hit an `error` in a readable report, is `failed` (a failure seen is never hidden, even when the
- * process also timed out or exited 2); otherwise the outcome stands: exit 0 is `passed`, anything else `error`. The verdict
- * is never better than the exit code: a missing or unreadable report is recorded as unavailable and does not
- * turn a failure into a pass nor invent a failure from nothing. A report that shows a failure while the exit
- * code is 0 is `failed`, because a failing flow is a failing run.
+ * process also timed out or exited 2); exit 0 needs a readable report with at least one flow to be `passed`,
+ * and with a missing, unreadable or empty report it is `error` (nothing proves a flow ran); any other exit
+ * code is `error`. A pass is never invented.
  */
 export function summarize(
   run: RunResult,
@@ -61,7 +60,13 @@ export function summarize(
   let verdict: Verdict;
   if (run.outcome === 'cancelled') verdict = 'cancelled';
   else if (run.outcome === 'failed' || reportFailed) verdict = 'failed';
+  else if (run.outcome === 'passed' && !junit.available) verdict = 'error';
   else verdict = run.outcome;
+  const hint =
+    run.hint ??
+    (run.outcome === 'passed' && !junit.available
+      ? `tapflow exited 0 but no flow result is available (${junit.reason}); no pass is claimed.`
+      : undefined);
   return {
     verdict,
     outcome: run.outcome,
@@ -69,6 +74,6 @@ export function summarize(
     timedOut: run.timedOut,
     junit,
     counts,
-    ...(run.hint === undefined ? {} : { hint: run.hint }),
+    ...(hint === undefined ? {} : { hint }),
   };
 }

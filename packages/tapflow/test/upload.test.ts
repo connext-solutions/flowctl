@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  symlink,
+  mkdtemp,
+  rm,
+  truncate,
+  writeFile,
+} from 'node:fs/promises';
 import {
   createServer,
   type IncomingMessage,
@@ -105,93 +112,6 @@ describe('uploadBuild', () => {
         uploadBuild({ relayUrl: relay, token: TOKEN, file: await make(name) }),
       ).resolves.toEqual({ id: 'bld_1' });
     }
-  });
-
-  it('refuses an .ipa with a simulator hint and sends nothing', async () => {
-    const error = await kindOf(
-      uploadBuild({ relayUrl: relay, token: TOKEN, file: await make('a.ipa') }),
-    );
-    expect(error.kind).toBe('unsupported_file');
-    expect(error.message).toMatch(/simulator/);
-    expect(seen).toHaveLength(0);
-  });
-
-  it('refuses other types, missing files, directories and empty files', async () => {
-    expect(
-      (
-        await kindOf(
-          uploadBuild({
-            relayUrl: relay,
-            token: TOKEN,
-            file: await make('a.zip'),
-          }),
-        )
-      ).kind,
-    ).toBe('unsupported_file');
-    expect(
-      (
-        await kindOf(
-          uploadBuild({
-            relayUrl: relay,
-            token: TOKEN,
-            file: join(dir, 'none.apk'),
-          }),
-        )
-      ).kind,
-    ).toBe('invalid_input');
-    await mkdir(join(dir, 'd.apk'));
-    expect(
-      (
-        await kindOf(
-          uploadBuild({
-            relayUrl: relay,
-            token: TOKEN,
-            file: join(dir, 'd.apk'),
-          }),
-        )
-      ).kind,
-    ).toBe('invalid_input');
-    expect(
-      (
-        await kindOf(
-          uploadBuild({
-            relayUrl: relay,
-            token: TOKEN,
-            file: await make('e.apk', ''),
-          }),
-        )
-      ).kind,
-    ).toBe('file_too_large');
-  });
-
-  it('refuses a file over the size cap without reading it', async () => {
-    const file = await make('big.apk');
-    await truncate(file, MAX_BUILD_BYTES + 1);
-    expect(
-      (await kindOf(uploadBuild({ relayUrl: relay, token: TOKEN, file }))).kind,
-    ).toBe('file_too_large');
-    expect(seen).toHaveLength(0);
-  });
-
-  it('validates label, status, token and relay URL before any request', async () => {
-    const file = await make('a.apk');
-    const base = { relayUrl: relay, token: TOKEN, file };
-    expect(
-      (await kindOf(uploadBuild({ ...base, label: 'x'.repeat(101) }))).kind,
-    ).toBe('invalid_input');
-    expect((await kindOf(uploadBuild({ ...base, label: 'a\nb' }))).kind).toBe(
-      'invalid_input',
-    );
-    expect(
-      (await kindOf(uploadBuild({ ...base, status: 'Nope' as 'Done' }))).kind,
-    ).toBe('invalid_input');
-    expect((await kindOf(uploadBuild({ ...base, token: '' }))).kind).toBe(
-      'invalid_input',
-    );
-    expect(
-      (await kindOf(uploadBuild({ ...base, relayUrl: 'ws://u:p@host' }))).kind,
-    ).toBe('invalid_input');
-    expect(seen).toHaveLength(0);
   });
 
   it.each([

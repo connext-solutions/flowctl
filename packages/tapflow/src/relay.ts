@@ -24,8 +24,8 @@ export function redact(text: string, secret: string): string {
 /**
  * Parses a relay URL into its HTTP and WebSocket forms.
  *
- * @remarks Plain `http:` and `ws:` are accepted: a relay on a LAN is the normal case. Userinfo, a query and a
- * fragment are refused so a credential can never ride in the URL.
+ * @remarks Plain `http:` and `ws:` are accepted: a relay on a LAN is the normal case. Userinfo, a path, a query and a
+ * fragment are refused, as are backslashes, whitespace and control characters so a credential can never ride in the URL.
  * @throws {TapflowRunError | TapflowUploadError} `invalid_input` when the URL is unusable; `as` picks the class.
  */
 export function relayAddress(
@@ -37,6 +37,8 @@ export function relayAddress(
     if (as === 'upload') throw new TapflowUploadError('invalid_input', message);
     throw new TapflowRunError('invalid_input', message);
   };
+  if (/[\\\s]/.test(relayUrl) || hasControl(relayUrl))
+    return fail('it holds a backslash, whitespace or a control character');
   let url: URL;
   try {
     url = new URL(relayUrl);
@@ -50,10 +52,7 @@ export function relayAddress(
     return fail('it carries credentials');
   if (url.search !== '' || url.hash !== '')
     return fail('it has a query or fragment');
-  const base = url.pathname.replace(/\/+$/, '');
+  if (url.pathname !== '/') return fail('it has a path');
   const [http, ws] = forms;
-  return {
-    http: `${http}//${url.host}${base}`,
-    ws: `${ws}//${url.host}${base}`,
-  };
+  return { http: `${http}//${url.host}`, ws: `${ws}//${url.host}` };
 }

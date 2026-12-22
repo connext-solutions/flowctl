@@ -1,5 +1,5 @@
 import { openAsBlob } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { TapflowUploadError } from './errors.js';
 import { hasControl, redact, relayAddress } from './relay.js';
@@ -209,7 +209,7 @@ export async function uploadBuild(
   const address = relayAddress(options.relayUrl, 'upload');
   let size: number;
   try {
-    const info = await stat(options.file);
+    const info = await lstat(options.file);
     if (!info.isFile()) throw new Error('not a file');
     size = info.size;
   } catch {

@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,13 +21,10 @@ const base: RunOptions = {
 describe('runFlows with a fake tapflow executable', () => {
   let dir = '';
   let bin = '';
-  const env = (mode: string): Record<string, string> => ({
-    PATH: process.env.PATH ?? '',
-    FAKE_MODE: mode,
-    FAKE_RECORD: join(dir, 'record.json'),
-    FAKE_PID: join(dir, 'pid'),
-    FAKE_JUNIT: join(dir, 'junit.xml'),
-  });
+  const env = (mode: string): Record<string, string> => {
+    writeFileSync(join(dir, 'mode'), mode);
+    return { PATH: process.env.PATH ?? '' };
+  };
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'tapflow-run-'));
     bin = await writeFakeTapflow(dir);

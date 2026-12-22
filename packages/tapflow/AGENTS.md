@@ -20,3 +20,7 @@ flowctl can test mobile apps: upload a build, run Tapflow flow files headless, r
   declarations. Keep it that way; do not add an XML library without an ADR.
 - **Tests** use a fake HTTP relay (`upload.test.ts`), an injected `spawnImpl`, and one fake `tapflow`
   executable (`test/fake-tapflow.ts`). No real Tapflow, simulator or network.
+
+## Repo-map row (for the root AGENTS.md, added by the CLI change)
+
+| `packages/tapflow` (`@flowctl/tapflow`, no bin) | `uploadBuild`, `runFlows`, `childEnv`, `parseJunit`, `summarize` for Tapflow mobile runs | `src/index.ts` | nothing (npm deps: none) |

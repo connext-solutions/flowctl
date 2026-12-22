@@ -8,6 +8,7 @@ import {
   type RunOutcome,
 } from './run-args.js';
 import { redact, relayAddress } from './relay.js';
+import { childEnv } from './child-env.js';
 
 /** Time Tapflow gets to exit after SIGTERM before its process group is killed. */
 export const KILL_GRACE_MS = 5000;
@@ -82,7 +83,7 @@ function killGroup(child: ChildLike, signal: NodeJS.Signals): void {
  * Runs `tapflow flow run` for the given flows and reports how the process ended.
  *
  * @remarks No shell is used and the token travels only in the `TAPFLOW_TOKEN` environment variable of the
- * child, never in argv. `env` is the base environment the caller allows through; `--relay` is always passed
+ * child, never in argv. `env` is the base environment the caller offers; only the names in `CHILD_ENV_ALLOW` reach the child (see `childEnv`); `--relay` is always passed
  * because `flow run` ignores `TAPFLOW_RELAY_URL`. The child leads its own process group: on timeout or abort
  * the group gets SIGTERM, then SIGKILL after `killGraceMs` (default {@link KILL_GRACE_MS}). A timeout is an `error`, an abort is
  * `cancelled`. A missing `tapflow` binary is an `error` result with a hint, not an exception.
@@ -98,7 +99,7 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
   const err = new Tail();
   const base: SpawnArgs = {
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
-    env: { ...options.env, TAPFLOW_TOKEN: options.token },
+    env: childEnv(options.env, { TAPFLOW_TOKEN: options.token }),
     detached: true,
     shell: false,
     stdio: ['ignore', 'pipe', 'pipe'],

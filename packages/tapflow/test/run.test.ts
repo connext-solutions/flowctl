@@ -3,6 +3,7 @@ import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import {
   buildArgs,
+  childEnv,
   outcomeOfExit,
   runFlows,
   TapflowRunError,
@@ -67,6 +68,23 @@ describe('outcomeOfExit', () => {
   );
 });
 
+describe('childEnv', () => {
+  it('keeps only allowlisted names and lets extra win', () => {
+    const env = childEnv(
+      {
+        PATH: '/bin',
+        HOME: '/h',
+        AWS_SECRET_ACCESS_KEY: 'x',
+        GITHUB_TOKEN: 'y',
+        TZ: undefined,
+      },
+      { TAPFLOW_TOKEN: 't' },
+    );
+    expect(env).toEqual({ PATH: '/bin', HOME: '/h', TAPFLOW_TOKEN: 't' });
+    expect(childEnv({ PATH: '/a' }, { PATH: '/b' }).PATH).toBe('/b');
+  });
+});
+
 describe('buildArgs', () => {
   it('builds the flow run command with the ws relay and no token', () => {
     const args = buildArgs(
@@ -76,25 +94,43 @@ describe('buildArgs', () => {
     expect(args).toEqual([
       'flow',
       'run',
+      '--relay=ws://relay.lan:8080',
+      '--device=iPhone 15',
+      '--build=bld_1',
+      '--junit=out/junit.xml',
+      '--artifacts=.tapflow/art',
+      '--no-record',
+      '--',
       'flows/login.yaml',
       'flows/pay.yaml',
-      '--relay',
-      'ws://relay.lan:8080',
-      '--device',
-      'iPhone 15',
-      '--build',
-      'bld_1',
-      '--junit',
-      'out/junit.xml',
-      '--artifacts',
-      '.tapflow/art',
-      '--no-record',
     ]);
     expect(args.join(' ')).not.toContain(TOKEN);
   });
 });
 
 describe('runFlows with an injected spawn', () => {
+  it('drops env names outside the allowlist', async () => {
+    const child = new FakeChild();
+    const calls: {
+      command: string;
+      args: readonly string[];
+      options: SpawnArgs;
+    }[] = [];
+    const pending = runFlows({
+      ...base,
+      env: {
+        PATH: '/usr/bin',
+        AWS_SECRET_ACCESS_KEY: 'aws-secret',
+        TAPFLOW_TOKEN: 'old',
+      },
+      spawnImpl: fake(child, calls),
+    });
+    child.end(0);
+    await pending;
+    const env = calls[0]?.options.env ?? {};
+    expect(env).toEqual({ PATH: '/usr/bin', TAPFLOW_TOKEN: TOKEN });
+  });
+
   it('spawns without a shell, in its own group, with the token only in env', async () => {
     const child = new FakeChild();
     const calls: {
@@ -125,7 +161,7 @@ describe('runFlows with an injected spawn', () => {
       TAPFLOW_TOKEN: TOKEN,
     });
     expect(call?.args.join('\n')).not.toContain(TOKEN);
-    expect(call?.args).toContain('ws://relay.lan:8080');
+    expect(call?.args).toContain('--relay=ws://relay.lan:8080');
   });
 
   it.each([
@@ -227,6 +263,9 @@ describe('runFlows with an injected spawn', () => {
       { flows: ['a\nb'] },
       { device: '--x' },
       { device: '' },
+      { device: 'a;rm' },
+      { device: 'a\nb' },
+      { device: 'x'.repeat(129) },
       { buildId: '--x' },
       { buildId: 'a b' },
       { junitPath: '-x' },

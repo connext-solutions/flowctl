@@ -1,3 +1,4 @@
+export { CHILD_ENV_ALLOW, childEnv } from './child-env.js';
 export { TapflowRunError, TapflowUploadError } from './errors.js';
 export type { RunErrorKind, UploadErrorKind } from './errors.js';
 export { parseJunit, JunitParseError, MAX_JUNIT_BYTES } from './junit.js';

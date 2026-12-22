@@ -7,14 +7,14 @@ import {
 } from '../src/index.js';
 
 describe('relayAddress', () => {
-  it('maps ws to http and wss to https and keeps the path', () => {
+  it('maps ws to http and wss to https and drops the root path', () => {
     expect(relayAddress('ws://relay.lan:8080/', 'run')).toEqual({
       http: 'http://relay.lan:8080',
       ws: 'ws://relay.lan:8080',
     });
-    expect(relayAddress('wss://r.example.com/base/', 'upload')).toEqual({
-      http: 'https://r.example.com/base',
-      ws: 'wss://r.example.com/base',
+    expect(relayAddress('wss://r.example.com', 'upload')).toEqual({
+      http: 'https://r.example.com',
+      ws: 'wss://r.example.com',
     });
     expect(relayAddress('https://r.example.com', 'run').ws).toBe(
       'wss://r.example.com',
@@ -28,6 +28,10 @@ describe('relayAddress', () => {
     'nope',
     'ws://host?token=x',
     'ws://host#x',
+    'ws://host/base',
+    'ws://host\\evil',
+    'ws://ho st',
+    'ws://host\n',
   ])('refuses %s', (url) => {
     expect(() => relayAddress(url, 'run')).toThrow(TapflowRunError);
     expect(() => relayAddress(url, 'upload')).toThrow(TapflowUploadError);

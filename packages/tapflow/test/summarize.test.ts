@@ -26,15 +26,17 @@ describe('summarize', () => {
     expect(s.junit.available).toBe(true);
   });
 
-  it('passes on exit 0 without a report but records it as unavailable', () => {
+  it('is an error on exit 0 without a report', () => {
     const s = summarize(run({}), undefined);
-    expect(s.verdict).toBe('passed');
+    expect(s.verdict).toBe('error');
+    expect(s.hint).toMatch(/no pass is claimed/);
     expect(s.junit).toMatchObject({ available: false });
   });
 
-  it('records an unparsable report as unavailable without inventing a failure', () => {
+  it('is an error on exit 0 with an unreadable or empty report', () => {
     const s = summarize(run({}), '<!DOCTYPE x><testsuite/>');
-    expect(s.verdict).toBe('passed');
+    expect(s.verdict).toBe('error');
+    expect(summarize(run({}), '<testsuites/>').verdict).toBe('error');
     expect(s.junit).toMatchObject({ available: false });
   });
 
