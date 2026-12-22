@@ -15,6 +15,7 @@ const run = (patch: Partial<RunResult> = {}): RunResult =>
   rememberSecret(
     {
       outcome: 'passed',
+      junitPath: '/r/junit.xml',
       exitCode: 0,
       signal: null,
       timedOut: false,
@@ -191,8 +192,34 @@ describe('redactAll', () => {
     expect(() =>
       redactAll(
         'x',
-        Array.from({ length: MAX_SECRETS + 1 }, (_v, i) => `${A}${i}`),
+        Array.from({ length: MAX_SECRETS + 2 }, (_v, i) => `${A}${i}`),
       ),
+    ).toThrow(TapflowRunError);
+  });
+});
+
+describe('options.secrets are validated and counted without the run token', () => {
+  const xml = wrap('<testcase name="a"/>');
+  it.each([
+    'x',
+    'short',
+    'has space here',
+    'tflw\u00adpat_abcdefgh',
+    'tflw_pat\u0301_abcdefgh',
+    'a'.repeat(513),
+  ])('refuses the secret %j', (secret) => {
+    expect(() => summarize(run(), xml, { secrets: [secret] })).toThrow(
+      TapflowRunError,
+    );
+  });
+  it('takes 8 listed secrets together with the run token and refuses 9', () => {
+    const eight = Array.from(
+      { length: MAX_SECRETS },
+      (_v, i) => `tflw_pat_secret${i}0000`,
+    );
+    expect(summarize(run(), xml, { secrets: eight }).verdict).toBe('passed');
+    expect(() =>
+      summarize(run(), xml, { secrets: [...eight, 'tflw_pat_secret800000'] }),
     ).toThrow(TapflowRunError);
   });
 });

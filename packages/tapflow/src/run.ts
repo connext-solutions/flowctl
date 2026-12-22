@@ -11,7 +11,7 @@ import { TapflowRunError } from './errors.js';
 import { redact, safeReason } from './redact.js';
 import { relayAddress } from './relay.js';
 import {
-  removeStaleReport,
+  prepareReportDir,
   resolveRunPaths,
   type RunPaths,
 } from './run-paths.js';
@@ -69,7 +69,8 @@ export type RunResult = {
   readonly stdoutTail: string;
   readonly stderrTail: string;
   readonly hint?: string;
-  readonly junitPath?: string;
+  /** The resolved absolute path Tapflow was told to write the JUnit report to. */
+  readonly junitPath: string;
   readonly artifactsDir?: string;
 };
 
@@ -88,8 +89,7 @@ export type RunResult = {
  * checked, none may start with a dot, `artifactsDir` must be new or empty, `junitPath` new or an empty file,
  * and `junitPath` may not lie inside `artifactsDir`. See `resolveRunPaths`. Flow files must exist under the
  * required `flowsRoot`, end in `.yaml`/`.yml` and are passed to Tapflow as absolute real paths. The result
- * carries the resolved absolute `junitPath` and `artifactsDir` (`artifactsDir` only when one was given; both
- * are absent for no run at all) and is resolved before an abort is honoured.
+ * carries the resolved absolute `junitPath` and `artifactsDir` (`artifactsDir` only when one was given) and is resolved before an abort is honoured.
  *
  * The tails are cleaned, masked and neutralised (see `neutralizeTail`); a consumer that prints anything else
  * from the run to a CI log must do the same.
@@ -125,7 +125,7 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
     partial: Pick<RunResult, 'exitCode' | 'signal' | 'timedOut' | 'aborted'> & {
       outcome?: RunOutcome;
       hint?: string;
-      paths?: RunPaths;
+      paths: RunPaths;
     },
   ): RunResult => {
     out.end();
@@ -143,14 +143,10 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
         ...(partial.hint === undefined
           ? {}
           : { hint: redact(partial.hint, options.token) }),
-        ...(partial.paths === undefined
+        junitPath: partial.paths.junit,
+        ...(partial.paths.artifacts === undefined
           ? {}
-          : {
-              junitPath: partial.paths.junit,
-              ...(partial.paths.artifacts === undefined
-                ? {}
-                : { artifactsDir: partial.paths.artifacts }),
-            }),
+          : { artifactsDir: partial.paths.artifacts }),
       },
       options.token,
     );
@@ -167,7 +163,7 @@ export async function runFlows(options: RunOptions): Promise<RunResult> {
       paths,
     });
   if (isAborted()) return cancelledEarly();
-  await removeStaleReport(paths.junit);
+  await prepareReportDir(paths.junit);
   if (isAborted()) return cancelledEarly();
   const budget = AbortSignal.timeout(options.timeoutMs);
   const base: SpawnArgs = {

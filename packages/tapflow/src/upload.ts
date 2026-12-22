@@ -94,7 +94,7 @@ function within<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
  * @param options.timeoutMs Integer 1 to 2147483647; default 10 minutes.
  * @throws {TapflowUploadError} Any `kind` of {@link UploadErrorKind}; none carries the token.
  * @example
- * const { id } = await uploadBuild({ relayUrl: 'ws://relay.lan:8080', token, file: 'App.app.zip' });
+ * const { id } = await uploadBuild({ relayUrl: 'ws://relay.lan:8080', token, buildRoot: '/work/builds', file: 'App.app.zip' });
  */
 export async function uploadBuild(
   options: UploadOptions,

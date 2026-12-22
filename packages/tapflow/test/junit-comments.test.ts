@@ -20,6 +20,7 @@ const wrap = (inner: string): string => `<testsuite>${inner}</testsuite>`;
 const run: RunResult = rememberSecret(
   {
     outcome: 'passed',
+    junitPath: '/r/junit.xml',
     exitCode: 0,
     signal: null,
     timedOut: false,

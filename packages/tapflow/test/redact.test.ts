@@ -73,6 +73,27 @@ describe('redact: raw first, then cleaned', () => {
   });
 });
 
+describe('redact ignores format characters', () => {
+  it('masks a token with soft hyphens and word joiners inside', () => {
+    const woven = TOKEN.split('').join('\u00ad\u2060');
+    expect(redact(woven, TOKEN)).toBe('***');
+  });
+});
+
+describe('neutralizeTail line breaks', () => {
+  it.each(['\r', '\u2028', '\u2029', '\u0085'])(
+    'treats %j as a line break',
+    (sep) => {
+      expect(neutralizeTail(`ok${sep}::error::x`)).toBe(
+        'ok\n\u2502 ::error::x',
+      );
+    },
+  );
+  it.each(['travis_fold:start:x', 'travis_time:end:y'])('marks %s', (line) => {
+    expect(neutralizeTail(line)).toBe(`\u2502 ${line}`);
+  });
+});
+
 describe('Tail masks before cleaning and neutralises command lines', () => {
   it('masks a token behind an escape sequence in a tail', () => {
     const tail = new Tail(TOKEN);

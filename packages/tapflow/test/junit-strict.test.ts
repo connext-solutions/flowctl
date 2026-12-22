@@ -14,6 +14,7 @@ const wrap = (body: string, attrs = ''): string =>
 const ok: RunResult = rememberSecret(
   {
     outcome: 'passed',
+    junitPath: '/r/junit.xml',
     exitCode: 0,
     signal: null,
     timedOut: false,

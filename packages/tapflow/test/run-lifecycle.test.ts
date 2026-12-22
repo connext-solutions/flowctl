@@ -239,16 +239,4 @@ describe('runFlows lifecycle', () => {
     expect(result).toMatchObject({ outcome: 'passed', aborted: false });
     expect(run.child.kills).toEqual([]);
   });
-
-  it('deletes an empty leftover report before spawning', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'tapflow-stale-'));
-    const junitPath = join(dir, 'junit.xml');
-    await writeFile(junitPath, '');
-    const run = start({ junitPath, reportDir: dir });
-    await run.spawned;
-    expect(existsSync(junitPath)).toBe(false);
-    run.child.end(0);
-    await run.result;
-    await rm(dir, { recursive: true, force: true });
-  });
 });

@@ -24,7 +24,7 @@ describe('runFlows with a fake tapflow executable', () => {
   let bin = '';
   const base = (): RunOptions => ({
     ...baseOptions,
-    reportDir: dir,
+    reportDir: join(dir, 'report'),
     flowsRoot,
   });
   const env = (mode: string): Record<string, string> => {

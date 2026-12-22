@@ -7,6 +7,7 @@ const run = (patch: Partial<RunResult>): RunResult =>
   rememberSecret(
     {
       outcome: 'passed',
+      junitPath: '/r/junit.xml',
       exitCode: 0,
       signal: null,
       timedOut: false,

@@ -1,4 +1,5 @@
 import { lstat, realpath, stat } from 'node:fs/promises';
+import { cleanText } from './clean-text.js';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -15,6 +16,10 @@ export type ConfineRules = {
   readonly fail: Fail;
   /** Refuse any component whose name starts with a dot. */
   readonly noDots?: boolean;
+  /** Refuse a component that is `.git` (any case, with trailing dots or blanks, or hidden characters). */
+  readonly noGit?: boolean;
+  /** Refuse a file with more than one hard link. */
+  readonly single?: boolean;
   /** The root as the caller spelled it: an absolute `given` under it is moved to the real root. */
   readonly lexical?: string;
   /** Refuse a path that does not exist. */
@@ -101,6 +106,16 @@ export async function confine(
   const parts = relative(base, target).split(sep);
   if (rules.noDots === true && parts.some((part) => part.startsWith('.')))
     return fail(`${what} must not have a component that starts with a dot.`);
+  if (
+    rules.noGit === true &&
+    parts.some(
+      (part) =>
+        cleanText(part)
+          .toLowerCase()
+          .replace(/[\s.]+$/, '') === '.git',
+    )
+  )
+    return fail(`${what} must not go through a .git directory.`);
   let current = base;
   for (const [index, part] of parts.entries()) {
     current = join(current, part);
@@ -116,6 +131,8 @@ export async function confine(
       return fail(`${what} goes through something that is not a directory.`);
     if (last && kind === 'file' && !info.isFile())
       return fail(`${what} exists and is not a regular file.`);
+    if (last && rules.single === true && info.nlink > 1)
+      return fail(`${what} has more than one hard link.`);
     if (last && kind === 'dir' && !info.isDirectory())
       return fail(`${what} exists and is not a real directory.`);
   }

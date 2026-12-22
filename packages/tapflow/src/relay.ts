@@ -46,6 +46,18 @@ export function isUsableToken(token: string): boolean {
   );
 }
 
+/**
+ * True for a secret a caller may list for masking: 8 to {@link MAX_TOKEN_LENGTH} characters with no white
+ * space, separator, combining mark, control or format character.
+ */
+export function isUsableSecret(secret: string): boolean {
+  return (
+    secret.length >= 8 &&
+    secret.length <= MAX_TOKEN_LENGTH &&
+    !/[\s\p{Z}\p{M}\p{Cc}\p{Cf}]/u.test(secret)
+  );
+}
+
 /** Message of every error that refuses a token; it never echoes the token. */
 export const TOKEN_REFUSED =
   'The Tapflow token is too short, too long, or holds white space, control or invisible characters; pass it exactly as issued.';

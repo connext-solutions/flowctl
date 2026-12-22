@@ -93,12 +93,12 @@ function buildMatcher(secrets: readonly string[]): Matcher {
 }
 
 const MAX_CACHED = 8;
-/** The most secrets one masking call takes. */
+/** The most secrets a caller lists (`summarize` adds the run's token on top: one more is accepted). */
 export const MAX_SECRETS = 8;
 const cache = new Map<string, Matcher>();
 
 function matcherFor(secrets: readonly string[]): Matcher {
-  const key = secrets.join('\0');
+  const key = JSON.stringify(secrets);
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   const matcher = buildMatcher(secrets);
@@ -110,7 +110,7 @@ function matcherFor(secrets: readonly string[]): Matcher {
   return matcher;
 }
 
-const MARK = /\p{M}|\s/u;
+const MARK = /\p{M}|\p{Cf}|\s/u;
 
 function ignorable(code: number, char: string): boolean {
   if (code <= 0x20 || isInvisible(code)) return true;
@@ -228,8 +228,8 @@ export function redact(
  * Masks several secrets in one pass: as {@link redact}, with the windows of every secret in one matcher.
  *
  * @remarks The matcher is cached per list of secrets (the last 8 lists), so masking thousands of strings with
- * the same secrets builds it once. At most {@link MAX_SECRETS} secrets.
- * @throws {TapflowRunError} `invalid_input` for no secret, an empty one, or more than {@link MAX_SECRETS}.
+ * the same secrets builds it once. At most {@link MAX_SECRETS} secrets plus one (the run's token).
+ * @throws {TapflowRunError} `invalid_input` for no secret, an empty one, or more than {@link MAX_SECRETS} + 1.
  */
 export function redactAll(
   text: string,
@@ -241,10 +241,10 @@ export function redactAll(
       'invalid_input',
       'Masking needs at least one non-empty secret; an empty one would leave the text unmasked.',
     );
-  if (secrets.length > MAX_SECRETS)
+  if (secrets.length > MAX_SECRETS + 1)
     throw new TapflowRunError(
       'invalid_input',
-      `Give at most ${MAX_SECRETS} secrets to mask.`,
+      `Give at most ${MAX_SECRETS + 1} secrets to mask.`,
     );
   const matcher = matcherFor(secrets);
   return mask(cleanText(mask(text, matcher), options), matcher);

@@ -6,6 +6,7 @@ import { TapflowRunError } from './errors.js';
 import { neutralizeTail } from './tail.js';
 import { missingFlows, type ExpectedFlow } from './expected.js';
 import { MAX_SECRETS, redactAll } from './redact.js';
+import { isUsableSecret } from './relay.js';
 import { secretOf } from './secret-of.js';
 
 /** The final word on a Tapflow run. */
@@ -111,14 +112,20 @@ export function summarize(
   options: SummarizeOptions = {},
 ): TapflowSummary {
   const found = secretOf(run);
-  const secrets = [
-    ...(options.secrets ?? []),
-    ...(found === undefined ? [] : [found]),
-  ].filter((secret) => secret !== '');
-  if (secrets.length === 0 || secrets.length > MAX_SECRETS)
+  const listed = options.secrets ?? [];
+  if (
+    listed.length > MAX_SECRETS ||
+    listed.some((secret) => !isUsableSecret(secret))
+  )
     throw new TapflowRunError(
       'invalid_input',
-      `summarize needs 1 to ${MAX_SECRETS} secrets to mask: pass the result object of runFlows, or list the token in options.secrets.`,
+      `options.secrets takes at most ${MAX_SECRETS} secrets of 8 to 512 characters without white space, marks, control or format characters.`,
+    );
+  const secrets = [...listed, ...(found === undefined ? [] : [found])];
+  if (secrets.length === 0)
+    throw new TapflowRunError(
+      'invalid_input',
+      'summarize needs the token to mask: pass the result object of runFlows, or list the token in options.secrets.',
     );
   const scrubWith =
     (keepJoiners: boolean) =>

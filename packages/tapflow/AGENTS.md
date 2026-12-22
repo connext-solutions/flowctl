@@ -21,14 +21,14 @@ flowctl can test mobile apps: upload a build, run Tapflow flow files headless, r
   group is killed again when the child exits and closes (reaps grandchildren). Timeouts use
   `AbortSignal.timeout`, not timers, so the sleep gate stays untouched. POSIX only (`unsupported_platform` on
   win32). A detached child outlives a dead caller unless `signal` is wired to its SIGINT/SIGTERM handler.
-- **Paths and trust.** `reportDir` and `flowsRoot` are required (no `cwd` fallback). `confine.ts` walks every
-  component below a real root with `lstat`: no symlink, no dot-leading component (reports), nothing but
-  directories on the way. `junitPath` (`.xml`) must be new or an empty file, `artifactsDir` new or an empty
-  directory, and the two may not overlap (case-insensitively; Tapflow may clear `artifactsDir`, which would
-  delete a report inside it). `reportDir` is never `/` or the home directory and must be a dedicated, empty
-  directory; a symlink given as `reportDir` is followed once and the real path is used. Flows must exist under
-  `flowsRoot`; the build under `buildRoot`. Only an empty regular file is deleted. The result carries the resolved
-  absolute `junitPath` and `artifactsDir`. A grandchild that calls `setsid` escapes the group kill.
+- **Paths and trust.** `reportDir` and `flowsRoot` are required (no `cwd` fallback). `reportDir` must be empty
+  or new (created, parent must exist): nothing the repository owns can be reached, so `pom.xml` or
+  `.github/workflows` can never be picked. `confine.ts` walks every component below a real root with `lstat`:
+  no symlink, nothing but directories on the way; report paths also refuse dot-leading components, must not
+  exist and may not overlap (NFC + lower-case folded; Tapflow may clear `artifactsDir`). Flows must exist under
+  `flowsRoot` with `.yaml`/`.yml`, no `.git` component, no symlink, one hard link (`.tapflow`, `.maestro` are
+  fine). The build must exist under `buildRoot`. `runFlows` creates the parent directory of `junitPath` after
+  the checks. A symlink given as `reportDir` is followed once and the real path is used.
   `relayUrl`, `tapflowBin`, `reportDir`, `device` come from the trusted invoker, not unvetted repo config.
   Files read are opened with `openRegularFile` (`lstat`, then `O_NONBLOCK|O_NOFOLLOW`, `fstat`): a FIFO or link
   never blocks or is followed.
@@ -41,7 +41,7 @@ flowctl can test mobile apps: upload a build, run Tapflow flow files headless, r
   refused. Text from libraries goes through `safeReason`. Tails are kept raw, masked at read time and passed
   through `neutralizeTail` (lines starting `::` or `##` get a visible marker); a consumer that prints other
   run text to CI must do the same. `summarize` masks the run's token (via `runFlows`' result object) and any
-  `secrets` in every string; with neither it throws, never an unmasked summary. A token is 16 to 512
+  `secrets` (at most 8, 8 to 512 characters without white space, marks, control or format characters; the run token is extra) in every string; with neither it throws, never an unmasked summary. A token is 16 to 512
   characters without white space, marks or control/format characters. Summary strings also go through
   `neutralizeTail` (flow names keep U+200C/U+200D, other zero-width characters are refused when the report is
   read). `redact` is for accidental echo only; README lists the encodings it does not cover.
