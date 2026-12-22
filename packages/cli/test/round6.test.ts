@@ -22,6 +22,26 @@ describe('terminalSafe keeps blocking ASCII smuggling (B1)', () => {
     expect(terminalSafe(text)).not.toBe(text);
   });
 
+  it.each([
+    'x\u0600y',
+    'x\u06ddy',
+    'x\u070fy',
+    'x\u17b4y',
+    'x\u180by',
+    'x\ufff9y',
+    'x\u{1d173}y',
+    'x\u{110bd}y',
+  ])('escapes the format character in %j', (t) => {
+    expect(terminalSafe(t)).toContain('\\u{');
+  });
+
+  it('keeps a ZWJ escaped and passes Vietnamese in NFC and NFD', () => {
+    expect(terminalSafe('a\u200db')).toContain('\\u{200D}');
+    const vi = 'Nguyễn Văn Ạ, Đặng';
+    expect(terminalSafe(vi.normalize('NFC'))).toBe(vi.normalize('NFC'));
+    expect(terminalSafe(vi.normalize('NFD'))).toBe(vi.normalize('NFD'));
+  });
+
   it('leaves emoji, no-break spaces and Vietnamese text unchanged', () => {
     for (const t of [
       'family ❤\ufe0f ok',
@@ -76,6 +96,25 @@ describe('a bad argument is reported only after a terminal is there (L3)', () =>
       expect(err.join('')).not.toContain(says);
     },
   );
+
+  it('revokes without reading a broken repo config', async () => {
+    writeFileSync(file, 'envs: [this is: not valid');
+    const code = await runCli(
+      [
+        'trust',
+        'revoke',
+        'tapflow',
+        'local',
+        'http://192.168.1.20:4000',
+        '--config',
+        file,
+      ],
+      { openStore: () => store, skipTtyCheck: true },
+    );
+    expect(code).toBe(3);
+    expect(err.join('')).toContain('tty_required');
+    expect(err.join('')).not.toContain('Invalid');
+  });
 
   it('keeps a bad export option a usage error and trust revoke tapflow piped tty_required', async () => {
     const run = (a: string[]) =>

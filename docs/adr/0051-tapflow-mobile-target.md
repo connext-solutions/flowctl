@@ -90,7 +90,10 @@ never released in an earlier shape, so no migration exists and an older pre-rele
      (`localhost`, `localhost.`, `*.localhost`, `localhost.localdomain`, `127.0.0.0/8`, `[::1]`) as one (a DNS name that
      resolves to loopback and the machine's own LAN address are not collapsed); the port still counts and `ws`/`http`, `wss`/`https`
      are one scheme each. The relay is also refused when it is a System 1 host or a profile `loginOrigins` entry of the store. `flowctl trust
-     revoke tapflow <env> <relay>` removes the grants of an env at a relay.
+     revoke tapflow <env> <relay>` removes the grants of an env at a relay; it reads no repo config, so a broken
+     `flowctl.config.yaml` cannot block it, and it binds both the grants shown and the section left. A CI bundle
+     exported earlier keeps the revoked grant until it expires (the export sequence does not change), as with every
+     other revoke.
    - The confirmation screen and the nonce prompt show only the canonical grant (env, origin, token variable), never
      the text as typed.
 4. **Narrowing.** The repo can only choose among the grants. `effectiveConfig` turns Tapflow off, with a reason on

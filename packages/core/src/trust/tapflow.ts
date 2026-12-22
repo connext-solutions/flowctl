@@ -131,8 +131,12 @@ export function checkTapflowRelay(
   );
   if (s1?.allowedHosts.some((h) => hostPort(h) === relayHost) === true)
     return `${relay.origin} is a System 1 host in this store; a relay is a separate service.`;
-  for (const p of Object.values(store.data.profiles))
-    if (p.loginOrigins.some((o) => originKey(o) === originKey(relay.origin)))
+  for (const name of Object.keys(store.data.profiles))
+    if (
+      trustedProfile(store, name)?.loginOrigins.some(
+        (o) => originKey(o) === originKey(relay.origin),
+      ) === true
+    )
       return `${relay.origin} is a profile login origin in this store; a relay is a separate service.`;
   return undefined;
 }
