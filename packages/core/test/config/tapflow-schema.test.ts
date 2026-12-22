@@ -123,7 +123,10 @@ describe('tapflow config block', () => {
     ['a hidden directory flow', { flows: ['.aws/creds.yaml'] }],
     ['a star-only flow', { flows: ['*'] }],
     ['a double-star flow', { flows: ['**'] }],
-    ['a double-star directory flow', { flows: ['**/x.yaml'] }],
+    ['a glued double-star flow', { flows: ['a**b/x.yaml'] }],
+    ['a .git flow', { flows: ['.git/x.yaml'] }],
+    ['a hidden directory flow', { flows: ['a/.hidden/x.yaml'] }],
+    ['three double-stars', { flows: ['**/**/**/x.yaml'] }],
     ['a star-dot-star flow', { flows: ['*.*'] }],
     ['a non-yaml flow', { flows: ['mobile/login.txt'] }],
     ['an .env* flow', { flows: ['.env*'] }],
@@ -137,9 +140,10 @@ describe('tapflow config block', () => {
       'a C1 control in a build path',
       { build: { path: 'a\u0085b.apk', platform: 'ios' } },
     ],
+    ['a variation selector in a flow', { flows: ['a\ufe0fb.yaml'] }],
     [
-      'a non-NFC build path',
-      { build: { path: 'e\u0301.apk', platform: 'ios' } },
+      'a private-use char in a build path',
+      { build: { path: 'a\ue000b.apk', platform: 'ios' } },
     ],
     ['a zero-width char in the relay', { relayUrl: 'http://ho\u200bst:4000' }],
     ['port 0', { relayUrl: 'http://192.168.1.20:0' }],
@@ -172,12 +176,41 @@ describe('oversized input is rejected before any other check', () => {
 });
 
 describe('accepted flows', () => {
-  it.each(['mobile/*.yaml', 'a/b/login.yml', '*/x.YAML', 'flow?.yaml'])(
-    'accepts %s',
-    (f) => {
-      expect(parse({ flows: [f] }).tapflow?.flows).toEqual([f]);
-    },
-  );
+  it.each([
+    'mobile/*.yaml',
+    'a/b/login.yml',
+    '*/x.YAML',
+    'flow?.yaml',
+    '.tapflow/flows/*.yaml',
+    '.maestro/**/*.yaml',
+    'flows/**/*.yaml',
+  ])('accepts %s', (f) => {
+    expect(parse({ flows: [f] }).tapflow?.flows).toEqual([f]);
+  });
+});
+
+describe('NFC', () => {
+  it('normalises a build path and a flow instead of refusing them', () => {
+    const c = parse({
+      build: { path: 'e\u0301.apk', platform: 'ios' },
+      flows: ['e\u0301/*.yaml'],
+    });
+    expect(c.tapflow?.build?.path).toBe('\u00e9.apk');
+    expect(c.tapflow?.flows).toEqual(['\u00e9/*.yaml']);
+  });
+});
+
+describe('relay hosts of the later ranges (L7)', () => {
+  it.each([
+    'https://[fec0::1]',
+    'https://[100::1]',
+    'https://[2001::1]',
+    'https://[2001:0:4136::1]',
+    'https://[2001:db8::1]',
+    'https://ho\ufe0fst.example.com',
+  ])('refuses %s', (relay) => {
+    expect(parseRelay(relay)).toBeUndefined();
+  });
 });
 
 describe('relay hosts that are refused or kept apart', () => {
@@ -205,11 +238,11 @@ describe('relay hosts that are refused or kept apart', () => {
 
   it('keeps loopback [::1], and real IPv6 never becomes IPv4', () => {
     expect(parseRelay('http://[::1]:4000')?.hostname).toBe('[::1]');
-    expect(parseRelay('https://[2001:db8::1:2]')?.hostname).toBe(
-      '[2001:db8::1:2]',
+    expect(parseRelay('https://[2a00:1450::1:2]')?.hostname).toBe(
+      '[2a00:1450::1:2]',
     );
-    expect(parseRelay('https://[2001:db8::a00:5]')?.hostname).toBe(
-      '[2001:db8::a00:5]',
+    expect(parseRelay('https://[2a00:1450::a00:5]')?.hostname).toBe(
+      '[2a00:1450::a00:5]',
     );
   });
 

@@ -11,6 +11,11 @@ export { type Target, TargetSchema } from './target-schema.js';
 export { type Tapflow, TapflowSchema } from './tapflow-schema.js';
 export { resolveTapflow, type ResolvedTapflow } from './tapflow.js';
 export {
+  matchFlows,
+  openContained,
+  type ContainedFile,
+} from './tapflow-files.js';
+export {
   BUDGET_CEILINGS,
   type EnvCeiling,
   type EnvScope,

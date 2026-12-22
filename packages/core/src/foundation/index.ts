@@ -26,13 +26,15 @@ export {
   writeFileNoFollow,
 } from './safe-fs.js';
 export { isPrivateHost } from './hosts.js';
+export { HIDDEN_CLASS, hasHiddenChars } from './hidden.js';
 export {
   canonicalOrigin,
-  hasHiddenChars,
   isTokenEnvName,
   parseRelay,
   type ParsedRelay,
   readTokenEnv,
+  type TokenEnvState,
+  tokenEnvState,
 } from './relay.js';
 export {
   FIXTURES_DIR,

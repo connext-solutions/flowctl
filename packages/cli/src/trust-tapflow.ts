@@ -19,6 +19,12 @@ const show = (s: TrustedTapflow | undefined): string =>
         )
         .join('');
 
+const isIn = (
+  s: TrustedTapflow | undefined,
+  g: TrustedTapflow['grants'][number],
+): boolean =>
+  s?.grants.some((x) => JSON.stringify(x) === JSON.stringify(g)) === true;
+
 const WELL_KNOWN_SECRET =
   /^(?:AWS_.*|.*_SECRET_ACCESS_KEY|GITHUB_TOKEN|GH_TOKEN|NPM_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY)$/;
 
@@ -33,13 +39,13 @@ export const isWellKnownSecretName = (name: string): boolean =>
 export function tapflowScreen(
   before: TrustedTapflow | undefined,
   after: TrustedTapflow,
-  add: { relay: string; tokenEnv: string },
+  added: { origin: string; tokenEnv: string; envName: string },
 ): string {
-  const warn = isWellKnownSecretName(add.tokenEnv)
-    ? `WARNING: ${add.tokenEnv} usually holds a cloud or API secret. Its value will be sent to ${add.relay}. Use a variable that holds only the Tapflow token.\n`
+  const warn = isWellKnownSecretName(added.tokenEnv)
+    ? `WARNING: ${added.tokenEnv} usually holds a cloud or API secret. Its value will be sent to ${added.origin}. Use a variable that holds only the Tapflow token.\n`
     : '';
   return displayText(
-    `\nTapflow on this machine, now:\n${show(before)}after:\n${show(after)}TOKEN VARIABLE: ${add.tokenEnv}\n${warn}Tapflow uploads your build and sends the value of ${add.tokenEnv} to ${add.relay}; allow only a relay you run, and a variable that holds only its token.\n`,
+    `\nTapflow on this machine, now:\n${show(before)}after:\n${show(after)}NEW GRANT: env ${added.envName}, relay ${added.origin}, token variable ${added.tokenEnv}\n${warn}Tapflow uploads your build and sends the value of ${added.tokenEnv} to ${added.origin}; allow only a relay you run, and a variable that holds only its token.\n`,
   );
 }
 
@@ -63,14 +69,22 @@ export function trustAddTapflow(
   const tty = openTty();
   try {
     const { before, after } = planTapflow(store, add);
-    tty.write(tapflowScreen(before, after, add));
-    confirmNonce(tty, `allow Tapflow at ${relay} with ${tokenEnv} in ${env}`);
+    const added = after.grants.find(
+      (g) => g.envName === env && g.tokenEnv === tokenEnv && !isIn(before, g),
+    ) ?? { envName: env, origin: '(unknown)', tokenEnv };
+    tty.write(tapflowScreen(before, after, added));
+    confirmNonce(
+      tty,
+      `allow Tapflow at ${added.origin} with ${added.tokenEnv} in ${added.envName}`,
+    );
     const key = loadOwnerKey(
       defaultKeyDir(),
       tty.ask('Owner-key passphrase: ', { echo: false }),
     );
     addTapflow(store, key, add, after);
-    out(`allowed Tapflow in ${env} at ${relay} with ${tokenEnv}\n`);
+    out(
+      `allowed Tapflow in ${added.envName} at ${added.origin} with ${added.tokenEnv}\n`,
+    );
   } finally {
     tty.close();
   }

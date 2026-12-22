@@ -3,20 +3,16 @@ import {
   type ProjectSetting,
   cleanupRun,
   COMMANDS,
-  ConfigError,
   defaultStoreDir,
   effectiveConfig,
-  FlowError,
   type LoadedConfig,
   loadConfig,
   login,
   requireStore,
   requireTrust,
-  RunError,
   type Trusted,
   TrustError,
   type TrustStore,
-  USAGE_KINDS,
 } from '@flowctl/core';
 import {
   ARITY,
@@ -56,6 +52,8 @@ import { trustKeyNew } from './trust-key-new.js';
 import { trustKeyRevoke } from './trust-key-revoke.js';
 import { trustAddProductionOrigin, trustSetProject } from './trust-settings.js';
 import { MID_ROTATION, openFor } from './open-store.js';
+import { reportError, terminalSafeLines } from './report-error.js';
+import { assertTty } from './trust-tty.js';
 import { USAGE } from './usage.js';
 
 export { USAGE } from './usage.js';
@@ -224,8 +222,9 @@ const HANDLERS: Record<
  * Parses `argv`, runs `init` before anything is read, checks the trust store for a guarded command (ADR 0025 section 3), runs the command and
  * returns its exit code. `--help` is the only command handled before parsing.
  *
- * @remarks The guard runs after the config is read (a read-only step) and before anything else, so a guarded
- *   command without a store touches no file.
+ * @remarks A `trust add` command first needs a terminal, before it reads the config or the store. Any other guarded
+ *   command reads the config (a read-only step), then the guard runs, so a guarded command without a store touches
+ *   no file.
  */
 export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
   if (argv[0] === '--help' || argv[0] === '-h') {
@@ -255,6 +254,7 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
       trustVerifyBundle(args, values, defaultStoreDir(), write);
       return 0;
     }
+    if (name.startsWith('trust add ')) assertTty();
     let cfg = loadConfig(values.config);
     const command: { guarded: boolean; storeOnly?: true } = COMMANDS[name];
     const opened = command.guarded ? openFor(name, deps) : undefined;
@@ -272,29 +272,13 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     if (trusted !== undefined) {
       const effective = effectiveConfig(cfg, trusted);
       for (const w of effective.warnings)
-        process.stderr.write(
-          `flowctl: warning: ${terminalSafe(w, Infinity)}\n`,
-        );
+        process.stderr.write(`flowctl: warning: ${terminalSafeLines(w)}\n`);
       cfg = effective.cfg;
     }
     return await HANDLERS[name]({ cfg, args, values, trusted, store });
   } catch (e) {
-    if (e instanceof TrustError) {
-      process.stderr.write(
-        `flowctl: ${e.kind}: ${terminalSafe(e.message, Infinity)}\n`,
-      );
-      return USAGE_KINDS.includes(e.kind) ? 2 : 3;
-    }
-    if (e instanceof RunError) {
-      process.stderr.write(
-        `flowctl: ${e.kind}: ${terminalSafe(e.message, Infinity)}\n`,
-      );
-      return 2;
-    }
-    if (e instanceof ConfigError || e instanceof FlowError) {
-      process.stderr.write(`flowctl: ${terminalSafe(e.message, Infinity)}\n`);
-      return 2;
-    }
+    const code = reportError(e);
+    if (code !== undefined) return code;
     throw e;
   }
 }

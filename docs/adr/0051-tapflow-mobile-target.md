@@ -43,11 +43,18 @@ never released in an earlier shape, so no migration exists and an older pre-rele
      `.tar.gz`, `.tgz` or `.apk` (not `.ipa`: Tapflow refuses device builds). No segment starts with a dot, so `.env`,
      `.git/config` and `.ssh` are out; no `..`, wildcard, absolute path, backslash, drive letter or leading `-`, none of
      `{ } [ ] ( ) ! : " < > |`, and no segment ends in `.` or a space.
-   - `flows`: at most 64 globs with the same rules, except that `*` and `?` are allowed inside a name (never `**`), no
-     segment starts with a dot (`.env*`, `.aws/*`, `.*/x` are out), and the last segment is a `.yaml` or `.yml` file
-     name, so `*`, `**` and `*.*` are refused.
+   - `flows`: at most 64 globs with the same rules, except that `*` and `?` are allowed inside a name and `**` is
+     allowed only as a whole segment (at most twice; `a**b` is refused). No segment starts with a dot, with one
+     exception: the first segment may be exactly `.tapflow` or `.maestro`, the folders those tools use. `.env*`,
+     `.aws/*`, `.git/x.yaml` and `a/.hidden/x.yaml` stay out. The last segment is a `.yaml` or `.yml` file name, so
+     `*`, `**` and `*.*` are refused. A wildcard never matches a dot-leading name, so `.tapflow` is reached only when
+     written out.
    - Every path, glob and the device name must be free of control, format (zero-width, bidi), line and paragraph
-     separator characters and be in NFC form. The relay URL rejects the same characters rather than stripping them.
+     separator characters, private-use, unassigned and default-ignorable code points (variation selectors, tag characters),
+     and any space but U+0020 (one shared character class, also used to escape terminal output). Paths and globs are
+     normalised to NFC after the length cap; the relay URL is refused, not normalised, when it holds such a character or
+     is not NFC. Every list entry is length-capped before it is inspected: `allowedEnvs` entries and `flows` globs are
+     checked one by one under their own caps.
    - `allowedEnvs`: at most 16 env names (default `local` and `staging`).
 2. **Grants are tuples.** A new owner-signed scalar section `tapflow` in `trust.json` holds
    `grants: [{ envName, origin, tokenEnv }]`. The field is `envName` because `scripts/env-reads.mjs` flags an `env` key
@@ -69,9 +76,16 @@ never released in an earlier shape, so no migration exists and an older pre-rele
      `10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16`, or `[::1]`. A name such as `mac.local` is not private; reach
      it with `https` or `wss`.
    - The token variable must be an exact upper-case name that no System 1 key and no profile variable of the store
-     uses, compared without case. `trust add system1` and `trust add profile` refuse a name a grant uses. A name that
-     usually holds a cloud or API secret (`AWS_*`, `GITHUB_TOKEN`, `NPM_TOKEN`, `ANTHROPIC_API_KEY`, ...) is granted
-     only after a loud warning on the confirmation screen.
+     uses, compared without case. `trust add system1` and `trust add profile` refuse a name a grant uses. A name
+     that looks like the credential of another service (`*_TOKEN`, `*_API_KEY`, `*_SECRET`, `*_SECRET_KEY`,
+     `*_PASSWORD`, `AWS_*`, `AZURE_*`, `GOOGLE_APPLICATION_CREDENTIALS`, `DATABASE_URL`, `SSH_AUTH_SOCK`,
+     `NODE_AUTH_TOKEN`) is refused unless it starts with `TAPFLOW_`; the message asks for a dedicated `TAPFLOW_*`
+     variable. The confirmation screen still warns for other well-known secret names. `addTapflow` refuses a call
+     without the plan the owner was shown.
+   - The relay origin also differs from every visit and call origin of every trusted env, and `trust add origin`
+     refuses an origin that equals a grant.
+   - The confirmation screen and the nonce prompt show only the canonical grant (env, origin, token variable), never
+     the text as typed.
 4. **Narrowing.** The repo can only choose among the grants. `effectiveConfig` turns Tapflow off, with a reason on
    `trustView.tapflowRefused`, when there is no section, no grant for the repo's relay, no grant that pairs that relay
    with the repo's `tokenEnv`, the relay is on a production host or an env origin, or the variable is used by System 1
@@ -104,6 +118,8 @@ never released in an earlier shape, so no migration exists and an older pre-rele
      or directory as the file, and a file used as a directory are refused. The runner opens the file with `O_NOFOLLOW`,
      `fstat`s the descriptor (a regular file, a size cap, `nlink` of 1: a hard link is not detected earlier) and
      `realpath`s the descriptor again to confirm it is still inside the directory.
+   - `openContained` (core) and `matchFlows` (core) implement the two checks below; the runner calls them. Walking
+     is capped at 10 000 directories and 500 matches, and a larger tree is a typed `ConfigError`.
    - `flows` come back as written. The runner expands them with `followSymbolicLinks: false` and `dot: false`,
      applies the schema's checks (`.yaml` or `.yml`, no dot segment) to every match, `realpath`s each match and refuses
      one outside the directory, and passes absolute real paths (or prefixes `./`) so no argv element starts with `-`;

@@ -41,7 +41,7 @@ const run = (argv: string[]): Promise<number> =>
 
 describe('flowctl trust commands without a terminal', () => {
   it.each([
-    [['api.typesafe.ai', 'TYPESAFE_API_KEY', 'local'], 3, 'is not host:port'],
+    [['api.typesafe.ai', 'TYPESAFE_API_KEY', 'local'], 3, 'tty_required'],
     [['api.typesafe.ai:443', 'TYPESAFE_API_KEY'], 2, 'Usage'],
     [['api.typesafe.ai:443', 'TYPESAFE_API_KEY', 'local'], 3, 'tty_required'],
   ])(
@@ -64,19 +64,18 @@ describe('flowctl trust commands without a terminal', () => {
     },
   );
 
-  it('prints a trust refusal with control characters escaped', async () => {
-    const env = 'x\u001b[31m\u0007\nflowctl: forged';
-    expect(await run(['trust', 'add', 'default-env', env])).toBe(3);
+  it('asks for a terminal before it reads a tampered or missing store', async () => {
+    store = undefined as never;
+    expect(await run(['trust', 'add', 'default-env', 'x\u001b[31m'])).toBe(3);
     const text = err.join('');
+    expect(text).toContain('tty_required');
     expect(text).not.toContain('\u001b');
-    expect(text).not.toContain('\u0007');
     expect(text.trim().split('\n')).toHaveLength(1);
-    expect(text).toContain('\\u{001B}');
   });
 
   it.each([
-    [['local', 'nowhere', 'https://api.example.com'], 'is not visit or call'],
-    [['local', 'call', 'https://api.example.com/v1'], 'is not an origin'],
+    [['local', 'nowhere', 'https://api.example.com'], 'tty_required'],
+    [['local', 'call', 'https://api.example.com/v1'], 'tty_required'],
     [['local', 'call', 'https://api.example.com'], 'tty_required'],
   ])('trust add origin %j exits 3 with %s (T1.2)', async (args, says) => {
     expect(await run(['trust', 'add', 'origin', ...args])).toBe(3);

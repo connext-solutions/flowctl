@@ -1,16 +1,11 @@
+import { hasHiddenChars } from './hidden.js';
+
 /**
  * True for a variable name a Tapflow token may come from: upper-case letters, digits and `_`, starting with a letter.
  * The shape also keeps every object-prototype key (`__proto__`, `constructor`, `toString`, ...) out.
  */
 export const isTokenEnvName = (name: string): boolean =>
   /^[A-Z][A-Z0-9_]{0,127}$/.test(name);
-
-/**
- * True when `text` holds a control, format (zero-width, bidi override), line or paragraph separator character, or is not
- * in Unicode NFC form: text that looks like something else on a screen or in a log.
- */
-export const hasHiddenChars = (text: string): boolean =>
-  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text) || text.normalize('NFC') !== text;
 
 /**
  * The value of the token variable `name` in `env`, read only from `env`'s own properties.
@@ -24,11 +19,28 @@ export function readTokenEnv(
   name: string,
   env: Readonly<Record<string, string | undefined>>,
 ): string | undefined {
-  if (!Object.hasOwn(env, name)) return undefined;
+  const state = tokenEnvState(name, env);
+  return state.kind === 'set' ? state.value : undefined;
+}
+
+/** What {@link tokenEnvState} found: nothing, a value that must not be used, or the value. */
+export type TokenEnvState =
+  | { kind: 'unset' }
+  | { kind: 'invalid' }
+  | { kind: 'set'; value: string };
+
+/**
+ * Like {@link readTokenEnv}, but says why there is no value, so a runner can tell "not set" from "set but contains a
+ * control character" (which would break a header or a handshake).
+ */
+export function tokenEnvState(
+  name: string,
+  env: Readonly<Record<string, string | undefined>>,
+): TokenEnvState {
+  if (!Object.hasOwn(env, name)) return { kind: 'unset' };
   const v = env[name];
-  return typeof v === 'string' && v !== '' && !/\p{Cc}/u.test(v)
-    ? v
-    : undefined;
+  if (typeof v !== 'string' || v === '') return { kind: 'unset' };
+  return /\p{Cc}/u.test(v) ? { kind: 'invalid' } : { kind: 'set', value: v };
 }
 
 const MAX_RELAY_LENGTH = 256;
@@ -54,12 +66,19 @@ const REFUSED_V6 = [
   /^\[fe[89ab][0-9a-f]:/,
   /^\[f[cd][0-9a-f]{2}:/,
   /^\[ff[0-9a-f]{2}:/,
+  /^\[fe[c-f][0-9a-f]:/,
+  /^\[100::/,
+  /^\[100:(?:0:){3}/,
+  /^\[2001::/,
+  /^\[2001:0:/,
+  /^\[2001:db8:/,
 ];
 
 /**
  * True for a host a relay may never be: empty, unspecified, `0.0.0.0/8`, link-local `169.254.0.0/16`, multicast and
  * reserved `224.0.0.0/3`, an IPv6 literal that embeds an IPv4 address or is link-local, unique-local, multicast, NAT64
- * (`64:ff9b::/96`), 6to4 (`2002::/16`) or SIIT (`::ffff:0:0:0/96`); only `[::1]` of the `::` forms stays. A host with an
+ * (`64:ff9b::/96`), 6to4 (`2002::/16`), SIIT (`::ffff:0:0:0/96`), site-local (`fec0::/10`), discard (`100::/64`), Teredo
+ * (`2001::/32`) or documentation (`2001:db8::/32`); only `[::1]` of the `::` forms stays. A host with an
  * empty label or a label starting with `-` is refused too.
  */
 const refusedHost = (h: string): boolean => {

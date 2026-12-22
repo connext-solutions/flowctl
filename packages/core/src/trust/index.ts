@@ -105,6 +105,7 @@ export { addEnvOrigin, checkEnvOrigin, type OriginSet } from './env-origins.js';
 export {
   addTapflow,
   checkTapflowRelay,
+  isTapflowToken,
   planTapflow,
   tapflowTokenConflict,
   type TapflowGrant,

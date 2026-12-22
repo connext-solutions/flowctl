@@ -119,7 +119,7 @@ describe('planTapflow refusals (ADR 0051)', () => {
       grant(g, 'staging'),
       'staging',
       'https://relay.example.com',
-      'OTHER_TOKEN',
+      'TAPFLOW_OTHER',
     );
     expect(trustedTapflow(more)?.grants).toEqual([
       { envName: 'local', origin: LAN, tokenEnv: 'TAPFLOW_TOKEN' },
@@ -127,7 +127,7 @@ describe('planTapflow refusals (ADR 0051)', () => {
       {
         envName: 'staging',
         origin: 'https://relay.example.com',
-        tokenEnv: 'OTHER_TOKEN',
+        tokenEnv: 'TAPFLOW_OTHER',
       },
     ]);
     editStore(g.dir, (d) => ({ ...d, markers: ['ci'] }));
@@ -197,11 +197,11 @@ describe('one variable, one purpose (ADR 0051)', () => {
   it('refuses a profile variable, without case, in both directions', () => {
     const { s } = setup();
     addProfileEnvVar(s, key(), 'admin', {
-      name: 'qa_password',
+      name: 'tapflow_pw',
       kind: 'secret',
     });
     const p = TrustStore.open(s.dir);
-    expect(plan(p, { tokenEnv: 'QA_PASSWORD' }).message).toContain(
+    expect(plan(p, { tokenEnv: 'TAPFLOW_PW' }).message).toContain(
       'profile "admin"',
     );
     const g = grant(p, 'local');

@@ -4,6 +4,7 @@ import {
   hostPortOf,
   isLoopback,
   productionOriginFor,
+  isTapflowToken,
   type Trusted,
   trustedEnv,
   trustedProject,
@@ -123,10 +124,14 @@ export function effectiveConfig(
             view,
             warnings,
           );
+    const tapflowIn = cfg.tapflow;
     const tapflow =
-      cfg.tapflow === undefined
+      tapflowIn === undefined
         ? undefined
-        : narrowTapflow(cfg.tapflow, classes, store, view, warnings, cfg.root);
+        : narrowTapflow(tapflowIn, classes, store, view, warnings, cfg.root);
+    if (system1 !== undefined && isTapflowToken(store, system1.apiKeyEnv))
+      view.system1Refused =
+        'system1.apiKeyEnv names a variable the trust store reserves for another service; use another variable.';
     const narrowed = narrowTarget(
       cfg.target,
       ceilings,

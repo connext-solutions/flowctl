@@ -2,6 +2,7 @@ import { lstatSync, realpathSync, type Stats } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { LoadedConfig, TrustView } from '../config.js';
 import { ConfigError, parseRelay, RunError } from '../foundation/index.js';
+import { isUnder } from './tapflow-files.js';
 import {
   checkTapflowRelay,
   type EnvClass,
@@ -23,19 +24,42 @@ const SNAPSHOT = new WeakMap<object, { refused?: string; root: string }>();
 
 const GRANT = 'flowctl trust add tapflow <env> <relay> <TOKEN_ENV>';
 
+/** Freezes `value` and returns it with its own type. */
+function frozen<T extends object>(value: T): T {
+  Object.freeze(value);
+  return value;
+}
+
+/**
+ * One plain copy of `tf`, reading every property exactly once, so a getter that answers differently the second time
+ * cannot make a later check or the sealed block differ from what was checked.
+ */
+function copyOnce(tf: Tapflow): Tapflow {
+  const { relayUrl, tokenEnv, device } = tf;
+  const build = tf.build;
+  const flows = tf.flows;
+  const allowedEnvs = tf.allowedEnvs;
+  return {
+    relayUrl,
+    tokenEnv,
+    device,
+    allowedEnvs: [...allowedEnvs],
+    ...(build === undefined
+      ? {}
+      : { build: { path: build.path, platform: build.platform } }),
+    ...(flows === undefined ? {} : { flows: [...flows] }),
+  };
+}
+
 function seal(tf: Tapflow, root: string, refused?: string): Tapflow {
   const copy: Tapflow = {
     ...tf,
-    allowedEnvs: Object.freeze([...tf.allowedEnvs]) as string[],
-    ...(tf.build === undefined
-      ? {}
-      : { build: Object.freeze({ ...tf.build }) }),
-    ...(tf.flows === undefined
-      ? {}
-      : { flows: Object.freeze([...tf.flows]) as string[] }),
+    allowedEnvs: frozen([...tf.allowedEnvs]),
+    ...(tf.build === undefined ? {} : { build: frozen({ ...tf.build }) }),
+    ...(tf.flows === undefined ? {} : { flows: frozen([...tf.flows]) }),
   };
   SNAPSHOT.set(copy, { ...(refused === undefined ? {} : { refused }), root });
-  return Object.freeze(copy);
+  return frozen(copy);
 }
 
 /**
@@ -50,13 +74,14 @@ function seal(tf: Tapflow, root: string, refused?: string): Tapflow {
  * @throws {TrustError} `trust_tampered` when an entry it reads is not owner-signed.
  */
 export function narrowTapflow(
-  tf: Tapflow,
+  input: Tapflow,
   classes: ReadonlyMap<string, EnvClass>,
   store: TrustStore,
   view: TrustView,
   warnings: string[],
   root: string,
 ): Tapflow {
+  const tf = copyOnce(input);
   const stored = trustedTapflow(store);
   const relay = parseRelay(tf.relayUrl);
   const refuse = (why: string): Tapflow => {
@@ -65,14 +90,13 @@ export function narrowTapflow(
   };
   if (stored === undefined)
     return refuse(
-      `The trust store has no tapflow section, so Tapflow is off. Allow a relay with: ${GRANT}`,
+      `Tapflow is off on this machine; ask the owner to run: ${GRANT}`,
     );
   if (relay === undefined)
     return refuse(`tapflow.relayUrl ${tf.relayUrl} is not a valid relay.`);
-  const origins = [...new Set(stored.grants.map((g) => g.origin))];
-  if (!origins.includes(relay.origin))
+  if (!stored.grants.some((g) => g.origin === relay.origin))
     return refuse(
-      `tapflow.relayUrl ${relay.origin} is not a relay the trust store allows (${origins.join(', ')}). Restore it, or allow it with: ${GRANT}`,
+      `tapflow.relayUrl ${relay.origin} is not allowed on this machine; ask the owner to run: ${GRANT}`,
     );
   const relayBad = checkTapflowRelay(store, relay);
   if (relayBad !== undefined) return refuse(`tapflow.relayUrl: ${relayBad}`);
@@ -81,7 +105,7 @@ export function narrowTapflow(
   );
   if (paired.length === 0)
     return refuse(
-      `tapflow.tokenEnv ${tf.tokenEnv} is not a token variable the trust store allows with the relay ${relay.origin}. Restore it, or allow it with: ${GRANT}`,
+      `tapflow.tokenEnv ${tf.tokenEnv} is not allowed with the relay ${relay.origin}; ask the owner to run: ${GRANT}`,
     );
   const conflict = tapflowTokenConflict(store, tf.tokenEnv);
   if (conflict !== undefined) return refuse(`tapflow.tokenEnv: ${conflict}`);
@@ -136,9 +160,6 @@ export interface ResolvedTapflow {
   root: string;
 }
 
-const under = (root: string, p: string): boolean =>
-  p === root || p.startsWith(root.endsWith(sep) ? root : root + sep);
-
 /**
  * `path` under `root`: the real path when the file exists, otherwise a lexically contained path under the real root.
  * Each component is walked with `lstat`: a link is followed only while its real path stays inside `root` and holds no
@@ -170,7 +191,7 @@ function containedFile(root: string, path: string, key: string): string {
       } catch {
         throw refused('goes through a dangling link');
       }
-      if (!under(realRoot, cur)) throw refused('resolves outside the config');
+      if (!isUnder(realRoot, cur)) throw refused('resolves outside the config');
       if (
         relative(realRoot, cur)
           .split(sep)
@@ -216,7 +237,7 @@ export function resolveTapflow(
   if (relay === undefined || !tf.allowedEnvs.includes(env))
     throw new RunError(
       'env_not_allowed',
-      `Tapflow is not allowed in env "${env}"; allowed: ${tf.allowedEnvs.join(', ')}.`,
+      `Tapflow is not allowed in env "${env}"; ask the owner to run: ${GRANT}`,
     );
   return {
     env,

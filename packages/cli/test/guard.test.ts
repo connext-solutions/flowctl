@@ -198,7 +198,7 @@ describe('guarded commands without a trust store', () => {
     expect(err.join('')).toContain('tty_required');
   });
   it.each(Object.entries(ARGV))(
-    '%s ends trust_missing and touches no file',
+    '%s ends trust_missing (a trust add: tty_required) and touches no file',
     async (_, argv) => {
       const p = project();
       const before = tree(p.root);
@@ -207,8 +207,13 @@ describe('guarded commands without a trust store', () => {
           openStore: () => undefined,
         }),
       ).toBe(3);
-      expect(err.join('')).toContain('trust_missing');
-      expect(err.join('')).toContain('flowctl trust init');
+      if (argv[1] === 'add') {
+        expect(err.join('')).toContain('tty_required');
+        expect(err.join('')).not.toContain('trust_missing');
+      } else {
+        expect(err.join('')).toContain('trust_missing');
+        expect(err.join('')).toContain('flowctl trust init');
+      }
       expect(tree(p.root)).toEqual(before);
     },
   );

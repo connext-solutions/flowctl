@@ -9,45 +9,76 @@ import {
 const MAX_FLOWS = 64;
 const MAX_PATH_LENGTH = 256;
 const MAX_NAME_LENGTH = 128;
+const MAX_DOUBLE_STAR = 2;
 const ARTIFACT = /\.(?:app\.zip|tar\.gz|tgz|apk)$/i;
 const FLOW_FILE = /^[^/]+\.ya?ml$/i;
+const TOOL_DIRS: ReadonlySet<string> = new Set(['.tapflow', '.maestro']);
 
 /**
- * True for a path that stays under the config's directory by its text: relative, no `..` segment, no hidden or
- * non-NFC character, backslash, drive letter or `{ } [ ] ( ) ! : " < > |`, no segment that ends in `.` or a space, and
- * not starting with `-` (so it can never read as an option). `glob` also allows `*` and `?`, but never `**`.
+ * True for a path that stays under the config's directory by its text: relative, no `..` segment, no hidden character,
+ * backslash, drive letter or `{ } [ ] ( ) ! : " < > |`, no segment that ends in `.` or a space, and not starting with
+ * `-` (so it can never read as an option). `glob` also allows `*` and `?` inside a name and `**` as a whole segment (at
+ * most twice), never joined to other characters.
  */
-export const isContainedPath = (p: string, glob = false): boolean =>
-  p.length > 0 &&
-  p.length <= MAX_PATH_LENGTH &&
-  !hasHiddenChars(p) &&
-  !p.startsWith('/') &&
-  !p.startsWith('-') &&
-  !/^[A-Za-z]:/.test(p) &&
-  !(glob ? /[\\{}[\]()!:"<>|]|\*\*/ : /[\\{}[\]()!:"<>|*?]/).test(p) &&
-  p.split('/').every((seg) => !/[. ]$/.test(seg));
+export const isContainedPath = (p: string, glob = false): boolean => {
+  const segs = p.split('/');
+  return (
+    p.length > 0 &&
+    p.length <= MAX_PATH_LENGTH &&
+    !hasHiddenChars(p) &&
+    !p.startsWith('/') &&
+    !p.startsWith('-') &&
+    !/^[A-Za-z]:/.test(p) &&
+    !(glob ? /[\\{}[\]()!:"<>|]/ : /[\\{}[\]()!:"<>|*?]/).test(p) &&
+    segs.every(
+      (seg) => !/[. ]$/.test(seg) && (!seg.includes('**') || seg === '**'),
+    ) &&
+    segs.filter((seg) => seg === '**').length <= MAX_DOUBLE_STAR
+  );
+};
 
-/** True when no segment of `p` starts with a dot (`.env`, `.git`, `.aws`, and the globs `.*` and `.?`). */
-const hasNoDotSegment = (p: string): boolean =>
-  !p.split('/').some((seg) => seg.startsWith('.'));
+/**
+ * True when no segment of `p` starts with a dot. With `toolDir`, the first segment may be exactly `.tapflow` or
+ * `.maestro`, the folders those tools keep their flows in; a wildcard never matches a dot-leading name.
+ */
+const hasNoDotSegment = (p: string, toolDir = false): boolean =>
+  p
+    .split('/')
+    .every(
+      (seg, i) =>
+        !seg.startsWith('.') || (toolDir && i === 0 && TOOL_DIRS.has(seg)),
+    );
+
+const nfc = (s: string): string => s.normalize('NFC');
 
 const FlowGlob = z
   .string()
   .max(MAX_PATH_LENGTH, { abort: true })
-  .refine(
-    (p) =>
-      isContainedPath(p, true) &&
-      hasNoDotSegment(p) &&
-      FLOW_FILE.test(p.split('/').at(-1) ?? ''),
-    'use a relative path to a .yaml or .yml file, without .., ** , a dot-leading segment, a leading - or any of \\ { } [ ] ( ) ! : " < > |; * and ? only inside a name',
+  .transform(nfc)
+  .pipe(
+    z
+      .string()
+      .refine(
+        (p) =>
+          isContainedPath(p, true) &&
+          hasNoDotSegment(p, true) &&
+          FLOW_FILE.test(p.split('/').at(-1) ?? '') &&
+          p.split('/').at(-1) !== '**',
+        'use a relative path to a .yaml or .yml file, without .., a leading -, a dot-leading segment (only .tapflow or .maestro first), or any of \\ { } [ ] ( ) ! : " < > |; * and ? only inside a name, ** only as a whole segment',
+      ),
   );
 
 const BuildPath = z
   .string()
   .max(MAX_PATH_LENGTH, { abort: true })
-  .refine(
-    (p) => isContainedPath(p) && ARTIFACT.test(p) && hasNoDotSegment(p),
-    'use a relative path to a build file ending in .app.zip, .tar.gz, .tgz or .apk, without .., wildcards, a dot-leading segment or a leading -',
+  .transform(nfc)
+  .pipe(
+    z
+      .string()
+      .refine(
+        (p) => isContainedPath(p) && ARTIFACT.test(p) && hasNoDotSegment(p),
+        'use a relative path to a build file ending in .app.zip, .tar.gz, .tgz or .apk, without .., wildcards, a dot-leading segment or a leading -',
+      ),
   );
 
 /**

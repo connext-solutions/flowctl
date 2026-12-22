@@ -132,7 +132,9 @@ describe('tapflow narrowed block is frozen (ADR 0051)', () => {
     if (view === undefined) throw new Error('no view');
     view.tapflowRefused = undefined;
     out.cfg.root = '/elsewhere';
-    expect(refusal(out.cfg, 'local').message).toContain('no tapflow section');
+    expect(refusal(out.cfg, 'local').message).toContain(
+      'Tapflow is off on this machine',
+    );
     const g = grant(s, 'local');
     const cfg2 = parseConfig(
       {

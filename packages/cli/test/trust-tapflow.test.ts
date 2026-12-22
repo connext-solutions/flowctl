@@ -29,7 +29,11 @@ describe('trust prompts are escape-safe (ADR 0025 section 3)', () => {
 
 describe('the Tapflow consent screen', () => {
   const grant = { envName: 'local', origin: 'http://h:1', tokenEnv: 'T' };
-  const add = { relay: 'http://h:1', tokenEnv: 'TAPFLOW_TOKEN' };
+  const add = {
+    envName: 'local',
+    origin: 'http://h:1',
+    tokenEnv: 'TAPFLOW_TOKEN',
+  };
 
   it('names the token variable and escapes what it prints', () => {
     const screen = tapflowScreen(
@@ -37,7 +41,9 @@ describe('the Tapflow consent screen', () => {
       { grants: [{ ...grant, envName: 'a\u001b[0m' }] },
       add,
     );
-    expect(screen).toContain('TOKEN VARIABLE: TAPFLOW_TOKEN');
+    expect(screen).toContain(
+      'NEW GRANT: env local, relay http://h:1, token variable TAPFLOW_TOKEN',
+    );
     expect(screen).not.toContain('\u001b');
     expect(screen).not.toContain('WARNING');
   });

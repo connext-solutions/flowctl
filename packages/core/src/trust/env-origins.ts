@@ -2,9 +2,10 @@ import { assertCanWrite } from './admin.js';
 import { productionHosts, trustedEnv, type TrustedEnv } from './envs.js';
 import { TrustError } from './errors.js';
 import { isOrigin } from './init.js';
-import { isPrivateHost } from '../foundation/index.js';
+import { canonicalOrigin, isPrivateHost } from '../foundation/index.js';
 import type { OwnerKey } from './owner-key.js';
 import { TrustStore } from './store.js';
+import { trustedTapflow } from './tapflow.js';
 import { replaceStoreDoc } from './write.js';
 
 /** Which of an env's origin sets an origin joins: pages it may open, or origins its pages may call. */
@@ -59,6 +60,14 @@ export function checkEnvOrigin(
   )
     throw invalid(
       `${origin} is plain http to another network; a run only reaches https there.`,
+    );
+  if (
+    trustedTapflow(store)?.grants.some(
+      (g) => g.origin === canonicalOrigin(canonical),
+    ) === true
+  )
+    throw invalid(
+      `${origin} is a Tapflow relay in this store; an env cannot list it as an origin.`,
     );
   const list = set === 'visit' ? env.visitOrigins : env.callOrigins;
   if (list.includes(canonical))

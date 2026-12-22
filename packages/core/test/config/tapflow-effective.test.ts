@@ -49,7 +49,7 @@ describe('effective tapflow: grants are tuples (ADR 0051)', () => {
     const { s, root } = setup();
     expect(refusal(effective(s, root).cfg, 'local')).toEqual({
       kind: 'env_not_trusted',
-      message: `The trust store has no tapflow section, so Tapflow is off. Allow a relay with: ${GRANT_HINT}`,
+      message: `Tapflow is off on this machine; ask the owner to run: ${GRANT_HINT}`,
     });
   });
 
@@ -90,26 +90,26 @@ describe('effective tapflow: grants are tuples (ADR 0051)', () => {
     expect(refusal(cfg, 'staging')).toEqual({
       kind: 'env_not_allowed',
       message:
-        'Tapflow is not allowed in env "staging"; allowed: local, shared.',
+        'Tapflow is not allowed in env "staging"; ask the owner to run: flowctl trust add tapflow <env> <relay> <TOKEN_ENV>',
     });
   });
 
   it('refuses a relay or a token variable that is not paired with the grant', () => {
     const { s, root } = setup();
-    const g = grant(grant(s, 'local'), 'staging', R2, 'OTHER_TOKEN');
+    const g = grant(grant(s, 'local'), 'staging', R2, 'TAPFLOW_OTHER');
     const notPaired = (relayUrl: string, tokenEnv: string): string =>
       refusal(effective(g, root, { ...TF, relayUrl, tokenEnv }).cfg, 'local')
         .message;
     const msg = (relay: string): string =>
-      `tapflow.tokenEnv X is not a token variable the trust store allows with the relay ${relay}. Restore it, or allow it with: ${GRANT_HINT}`;
-    expect(notPaired('ws://192.168.1.20:4000', 'OTHER_TOKEN')).toBe(
-      msg(LAN).replace('X', 'OTHER_TOKEN'),
+      `tapflow.tokenEnv X is not allowed with the relay ${relay}; ask the owner to run: ${GRANT_HINT}`;
+    expect(notPaired('ws://192.168.1.20:4000', 'TAPFLOW_OTHER')).toBe(
+      msg(LAN).replace('X', 'TAPFLOW_OTHER'),
     );
     expect(notPaired(R2, 'TAPFLOW_TOKEN')).toBe(
       msg(R2).replace('X', 'TAPFLOW_TOKEN'),
     );
     expect(notPaired('http://192.168.1.20:4001', 'TAPFLOW_TOKEN')).toBe(
-      `tapflow.relayUrl http://192.168.1.20:4001 is not a relay the trust store allows (${LAN}, ${R2}). Restore it, or allow it with: ${GRANT_HINT}`,
+      `tapflow.relayUrl http://192.168.1.20:4001 is not allowed on this machine; ask the owner to run: ${GRANT_HINT}`,
     );
     expect(
       notPaired('ws://192.168.1.20:4000', 'AWS_SECRET_ACCESS_KEY'),
@@ -118,7 +118,7 @@ describe('effective tapflow: grants are tuples (ADR 0051)', () => {
 
   it('drops an env whose grant is for another relay, even though both are granted', () => {
     const { s, root } = setup();
-    const g = grant(grant(s, 'local'), 'staging', R2, 'OTHER_TOKEN');
+    const g = grant(grant(s, 'local'), 'staging', R2, 'TAPFLOW_OTHER');
     const { cfg } = effective(g, root, {
       ...TF,
       allowedEnvs: ['local', 'staging'],

@@ -15,17 +15,27 @@ export interface Tty {
 }
 
 /**
+ * Refuses unless stdin and stdout are terminals. `main.ts` calls it before it reads the config or the trust store for
+ * any `trust add` command, so a piped caller learns nothing about the store.
+ *
+ * @throws {TrustError} `tty_required`.
+ */
+export function assertTty(): void {
+  if (process.stdin.isTTY !== true || process.stdout.isTTY !== true)
+    throw new TrustError(
+      'tty_required',
+      'flowctl trust changes the trust store only in an interactive terminal. Run it yourself, not through a script or an agent.',
+    );
+}
+
+/**
  * Opens `/dev/tty`.
  *
  * @throws {TrustError} `tty_required` when stdin or stdout is not a terminal or there is no `/dev/tty`: every
  *   trust mutation is interactive and refuses without one.
  */
 export function openTty(): Tty {
-  if (process.stdin.isTTY !== true || process.stdout.isTTY !== true)
-    throw new TrustError(
-      'tty_required',
-      'flowctl trust changes the trust store only in an interactive terminal. Run it yourself, not through a script or an agent.',
-    );
+  assertTty();
   let fd: number;
   try {
     fd = openSync('/dev/tty', 'r+');

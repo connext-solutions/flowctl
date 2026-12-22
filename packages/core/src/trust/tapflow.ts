@@ -89,12 +89,19 @@ export function tapflowTokenConflict(
   return undefined;
 }
 
+const SECRET_LOOKING =
+  /_TOKEN$|_API_KEY$|_SECRET(?:_KEY)?$|_PASSWORD$|^AWS_|^AZURE_|^GOOGLE_APPLICATION_CREDENTIALS$|^DATABASE_URL$|^SSH_AUTH_SOCK$|^NODE_AUTH_TOKEN$/;
+
+/** True for a variable name that looks like a credential of something else; only `TAPFLOW_*` names are exempt. */
+export const looksLikeOtherSecret = (name: string): boolean =>
+  !name.startsWith('TAPFLOW_') && SECRET_LOOKING.test(name);
+
 const canonicalHost = (host: string): string =>
   parseRelay(`https://${host}`)?.hostname ?? host;
 
 /**
  * Why `relay` may not be a Tapflow relay for any grant: its host is a production host (a production origin, or a
- * production env and its origins), or its origin is the origin of a trusted env. IPv4 addresses written as IPv6 literals
+ * production env and its origins), or its origin is the origin, a visit origin or a call origin of a trusted env. IPv4 addresses written as IPv6 literals
  * are compared as dotted decimal.
  *
  * @returns the reason, or `undefined`.
@@ -109,9 +116,18 @@ export function checkTapflowRelay(
     productionHosts(store).some((h) => canonicalHost(h) === relay.hostname)
   )
     return `${relay.origin} is on a production host (a production origin, or a production env's origin); Tapflow never reaches it.`;
-  for (const name of Object.keys(store.data.envs))
-    if (canonicalOrigin(trustedEnv(store, name)?.origin ?? '') === relay.origin)
+  for (const name of Object.keys(store.data.envs)) {
+    const env = trustedEnv(store, name);
+    if (env === undefined) continue;
+    if (canonicalOrigin(env.origin) === relay.origin)
       return `${relay.origin} is the origin of the env "${name}"; a relay is a separate service.`;
+    if (
+      [...env.visitOrigins, ...env.callOrigins].some(
+        (o) => canonicalOrigin(o) === relay.origin,
+      )
+    )
+      return `${relay.origin} is a visit or call origin of the env "${name}"; a relay is a separate service.`;
+  }
   return undefined;
 }
 
@@ -140,6 +156,10 @@ export function planTapflow(
   if (!isTokenEnvName(add.tokenEnv))
     throw invalid(
       `"${add.tokenEnv}" is not an exact variable name: use upper-case letters, digits and _, starting with a letter.`,
+    );
+  if (looksLikeOtherSecret(add.tokenEnv))
+    throw invalid(
+      `"${add.tokenEnv}" looks like the credential of another service; create a dedicated variable named TAPFLOW_* for the Tapflow token.`,
     );
   const taken = tapflowTokenConflict(store, add.tokenEnv);
   if (taken !== undefined) throw invalid(taken);
@@ -198,13 +218,12 @@ export function addTapflow(
   add: TapflowAddition,
   expected: TrustedTapflow,
 ): void {
+  if (expected === undefined)
+    throw invalid('addTapflow needs the plan the owner was shown.');
   const fresh = TrustStore.open(store.dir);
   assertCanWrite(fresh, key);
   const { after } = planTapflow(fresh, add);
-  if (
-    expected !== undefined &&
-    JSON.stringify(expected) !== JSON.stringify(after)
-  )
+  if (JSON.stringify(expected) !== JSON.stringify(after))
     throw invalid(
       'The trust store changed while you were confirming; nothing was written. Run the command again.',
     );

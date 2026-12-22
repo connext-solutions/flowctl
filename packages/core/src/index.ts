@@ -10,10 +10,18 @@ export {
   type ResolvedEnv,
   type TrustView,
 } from './config.js';
-export { readTokenEnv } from './foundation/index.js';
+export {
+  HIDDEN_CLASS,
+  readTokenEnv,
+  type TokenEnvState,
+  tokenEnvState,
+} from './foundation/index.js';
 export {
   type EffectiveConfig,
   effectiveConfig,
+  matchFlows,
+  openContained,
+  type ContainedFile,
   resolveTapflow,
   type ResolvedTapflow,
   type Tapflow,

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { HIDDEN_CLASS } from '../foundation/index.js';
 import { join } from 'node:path';
 import {
   type Closure,
@@ -149,7 +150,7 @@ export function openTrustStore(): TrustStore | undefined {
   }
 }
 
-const HIDDEN = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zs}]/gu;
+const HIDDEN = new RegExp(HIDDEN_CLASS, 'gu');
 
 /**
  * Text as a confirmation screen shows it (ADR 0025 section 3, display rules): every control, format,
