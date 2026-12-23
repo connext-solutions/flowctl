@@ -1,6 +1,6 @@
 name: Release
 
-# ADR 0031: a release is a GitHub Release whose assets are the npm tarballs of core, cli and mcp; there is no
+# ADR 0031: a release is a GitHub Release whose assets are the npm tarballs of core, tapflow, cli and mcp; there is no
 # npm registry. One job, run when a maintainer pushes a `v*` tag. It does not re-run verify, so it first refuses a
 # tag whose commit is not on main, where every change was verified as a pull request. pack-release.mjs installs the
 # tarballs into an empty project and runs both bins before anything is published. The job holds contents: write,
@@ -88,14 +88,14 @@ jobs:
         with:
           node-version: '22.22.2'
           registry-url: 'https://registry.npmjs.org'
-      - name: Publish core, cli and mcp (a version already on npm is skipped)
+      - name: Publish core, tapflow, cli and mcp (a version already on npm is skipped)
         env:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           v="${TAG#v}"
           # "./" makes npm read a file; "npm/x.tgz" alone is taken as the GitHub repository npm/x.tgz.
-          for p in core cli mcp; do
+          for p in core tapflow cli mcp; do
             if [ -n "$(npm view "@flowctl/$p@$v" version 2>/dev/null || true)" ]; then
               echo "@flowctl/$p@$v is already on npm; skipped"
             else

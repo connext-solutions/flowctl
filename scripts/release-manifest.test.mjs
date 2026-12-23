@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { releaseManifest, tarballName, tarballUrl } from './release-manifest.mjs';
+import { RELEASED, releaseManifest, tarballName, tarballUrl } from './release-manifest.mjs';
 
 const BASE = 'https://example.test/dl';
 const cli = {
@@ -47,5 +48,12 @@ describe('releaseManifest', () => {
   it('names tarballs the way npm pack does', () => {
     assert.equal(tarballName('@flowctl/mcp', '1.0.0-rc.1'), 'flowctl-mcp-1.0.0-rc.1.tgz');
     assert.equal(tarballUrl('@flowctl/mcp', '1.0.0', BASE), 'https://example.test/dl/v1.0.0/flowctl-mcp-1.0.0.tgz');
+  });
+  it('releases tapflow before the cli that depends on it, and the real cli manifest points at it', () => {
+    assert.deepEqual(RELEASED, ['core', 'tapflow', 'cli', 'mcp']);
+    const real = JSON.parse(readFileSync(new URL('../packages/cli/package.json', import.meta.url), 'utf8'));
+    const m = releaseManifest(real, real.version, BASE, { npm: true });
+    assert.equal(m.dependencies['@flowctl/tapflow'], real.version);
+    assert.equal(m.dependencies['@flowctl/core'], real.version);
   });
 });

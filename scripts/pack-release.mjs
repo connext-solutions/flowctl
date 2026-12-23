@@ -82,6 +82,7 @@ function smoke(files) {
     for (const bin of ['flowctl', 'flowctl-mcp'])
       execFileSync(join(dir, 'node_modules', '.bin', bin), ['--help'], { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] });
     execFileSync('node', ['-e', "import('@flowctl/core').then((m) => { if (typeof m.replayFlow !== 'function') process.exit(1); })"], { cwd: dir });
+    execFileSync('node', ['-e', "import('@flowctl/tapflow').then((m) => { if (typeof m.runFlows !== 'function' || typeof m.uploadBuild !== 'function') process.exit(1); })"], { cwd: dir });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
