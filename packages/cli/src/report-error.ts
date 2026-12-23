@@ -21,23 +21,35 @@ export const terminalSafeLines = (text: string): string =>
     )
     .join('\n');
 
-/** The longest part of an option the CLI echoes in a parse error. */
-const MAX_OPTION_SHOWN = 16;
+/** The longest part of a command-line word the CLI echoes in a message. */
+const MAX_ECHO = 16;
+
+/** `word` cut to {@link MAX_ECHO} characters and escaped, safe to print; never the whole of a long word. */
+export function echoWord(word: string): string {
+  const chars = [...word];
+  const cut =
+    chars.length > MAX_ECHO ? `${chars.slice(0, MAX_ECHO).join('')}…` : word;
+  return terminalSafe(cut, 40, true);
+}
 
 /**
- * The message of an argument parse error, safe to print: every long option-like argument (a mistyped
- * `--$TAPFLOW_TOKEN` expands to the secret) is cut to a short prefix wherever the message repeats it, and the text goes
- * through {@link terminalSafeLines} and is bounded.
+ * The message of an argument parse error, safe to print. The text of an unknown option is never echoed (a mistyped
+ * `--$TAPFLOW_TOKEN` expands to the secret): `Unknown option (name hidden)` replaces it. In any other message a quoted
+ * name stays only when it is a known option (`'--build <value>'`); every other quoted text becomes `(hidden)`. The
+ * replacement is a function, so `$&` and similar patterns in an argument are never expanded. The result is escaped
+ * with {@link terminalSafeLines} and bounded.
  */
-export function parseErrorText(message: string, argv: string[]): string {
-  let text = message;
-  const names = argv
-    .filter((a) => a.startsWith('-'))
-    .flatMap((a) => (a.includes('=') ? [a, a.slice(0, a.indexOf('='))] : [a]))
-    .filter((a) => a.length > MAX_OPTION_SHOWN)
-    .sort((a, b) => b.length - a.length);
-  for (const a of names)
-    text = text.replaceAll(a, `${a.slice(0, MAX_OPTION_SHOWN)}…`);
+export function parseErrorText(
+  message: string,
+  known: readonly string[],
+): string {
+  if (message.startsWith('Unknown option'))
+    return 'Unknown option (name hidden)';
+  const options = new Set(known.map((k) => `--${k}`));
+  const text = message.replace(/'([^']*)'/g, (whole, inner: string) => {
+    const names = inner.replace(/ <value>$/, '').split(', ');
+    return names.every((n) => options.has(n)) ? whole : "'(hidden)'";
+  });
   const safe = terminalSafeLines(text);
   return safe.length > 300 ? `${safe.slice(0, 300)}…` : safe;
 }

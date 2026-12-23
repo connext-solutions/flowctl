@@ -14,7 +14,7 @@ import type { CliDeps } from './deps.js';
 import { HANDLERS, NO_CONFIG, write } from './handlers.js';
 import { initCmd } from './init-cmd.js';
 import { MID_ROTATION, openFor } from './open-store.js';
-import { precheck } from './precheck.js';
+import { checkForeignOptions, precheck } from './precheck.js';
 import {
   parseErrorText,
   reportError,
@@ -51,7 +51,7 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     });
   } catch (e) {
     process.stderr.write(
-      `flowctl: ${parseErrorText(e instanceof Error ? e.message : String(e), argv)}\n${USAGE}\n`,
+      `flowctl: ${parseErrorText(e instanceof Error ? e.message : String(e), Object.keys(OPTIONS))}\n${USAGE}\n`,
     );
     return 2;
   }
@@ -60,6 +60,8 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
   if (!isRunnable(name) || !ARITY[name](args.length))
     return usageError(name, positionals);
   try {
+    if (name === 'init' || name === NO_CONFIG)
+      checkForeignOptions(name, values);
     if (name === 'init') return initCmd(values, write);
     if (name === NO_CONFIG) {
       trustVerifyBundle(args, values, defaultStoreDir(), write);

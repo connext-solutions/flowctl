@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runFlows } from '@flowctl/tapflow';
+import { STOP_SIGNALS } from '../src/mobile-signals.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   fakeTapflow,
@@ -23,7 +24,7 @@ afterEach(async () => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+const SIGNALS = STOP_SIGNALS;
 const counts = (): number[] => SIGNALS.map((s) => process.listenerCount(s));
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 async function until(ok: () => boolean): Promise<void> {
@@ -72,7 +73,8 @@ describe('mobile run signal handling', () => {
     process.emit('SIGHUP');
     const r = await pending;
     expect(r.code).toBe(2);
-    expect(r.err.match(/stopping, waiting/g)).toHaveLength(1);
+    expect(r.err.match(/stopping, waiting up to 7s/g)).toHaveLength(1);
+    expect(r.err.match(/further signals are ignored/g)).toHaveLength(1);
     expect(readdirSync(tmp)).toEqual([]);
   });
 
@@ -96,6 +98,11 @@ describe('mobile run signal handling', () => {
     expect(Date.now() - started).toBeLessThan(5000);
     expect(r.code).toBe(2);
     expect(r.out).toContain('cancelled (stopped during the upload)');
+    expect(r.err).toContain('stopping the upload');
+    expect(r.err).not.toContain('waiting up to');
+    expect(r.err).toContain(
+      'upload was cancelled; a build may exist on the relay',
+    );
     expect(existsSync(join(fake.dir, 'record.json'))).toBe(false);
     expect(readdirSync(tmp)).toEqual([]);
     await until(() => relay.hits.closed === 1);
@@ -120,7 +127,7 @@ describe('mobile run signal handling', () => {
       },
     );
     expect(r.code).toBe(2);
-    expect(r.err).toContain('a stop signal arrived');
+    expect(r.out).toContain('result overridden: stop signal received; exit 2');
     expect(readdirSync(tmp)).toEqual([]);
   });
 });

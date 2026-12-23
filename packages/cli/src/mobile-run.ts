@@ -5,6 +5,7 @@ import { ConfigError, type LoadedConfig, matchFlows } from '@flowctl/core';
 import {
   flowNameOf,
   JunitParseError,
+  readJunit,
   readJunitFile,
   runFlows,
   summarize,
@@ -21,7 +22,12 @@ import {
   wholeBuildId,
 } from './mobile-target.js';
 import { launcherFor, type Launcher } from './mobile-bin.js';
-import { CancelledError, raceAbort, stopOnSignals } from './mobile-signals.js';
+import {
+  CancelledError,
+  raceAbort,
+  stopOnSignals,
+  tell,
+} from './mobile-signals.js';
 import { checkLabelStatus, uploadConfigured } from './mobile-upload.js';
 import { terminalSafe } from './summary.js';
 
@@ -35,6 +41,13 @@ export const RUN_SECONDS = 1800;
  */
 export function checkRunOptions(values: Values): void {
   checkLabelStatus(values);
+  if (
+    values.build !== undefined &&
+    (values.label !== undefined || values.status !== undefined)
+  )
+    throw new ConfigError(
+      '--label and --status only apply with --upload; a build that is already on the relay keeps its own',
+    );
   if (values.build !== undefined && values.upload)
     throw new ConfigError('--build and --upload cannot be used together');
   if (values.build === undefined && !values.upload)
@@ -59,16 +72,30 @@ async function readReport(
 }
 
 /**
- * The expected flows of a run: each flow by its file name and its absolute path, so a testcase may carry either. A
- * file name that two matched flows share cannot tell them apart, so those flows are expected by path alone (a
- * retried testcase of one cannot stand in for the other).
+ * The expected flows of a run, one entry per matched flow file.
+ *
+ * @remarks Tapflow reports each testcase with `classname` = the flow path as it was passed (read in the 0.37.0 source,
+ *   verified here only against a fake). When every testcase of the report carries a `classname`, each flow is
+ *   expected by its path alone: a testcase named by the flow's YAML `name:` (which flowctl never reads) can then never
+ *   stand in for another flow, even after a retry. Only a report without `classname` falls back to the file name as an
+ *   alias, and then only for a name that no other matched flow shares (`login.yaml` and `login.yml` or `a/login.yaml`
+ *   and `b/login.yaml` are expected by path alone). A report that names flows differently gives a false `error`,
+ *   never a false pass.
  */
-export function expectedOf(flows: string[]): (string | string[])[] {
+export function expectedOf(
+  flows: string[],
+  xml?: string,
+): (string | string[])[] {
+  const state = readJunit(xml);
+  const byPath =
+    state.available &&
+    state.flows.length > 0 &&
+    state.flows.every((f) => f.classname !== undefined);
   const counts = new Map<string, number>();
   for (const f of flows)
     counts.set(flowNameOf(f), (counts.get(flowNameOf(f)) ?? 0) + 1);
   return flows.map((f) =>
-    (counts.get(flowNameOf(f)) ?? 0) > 1 ? [f] : [flowNameOf(f), f],
+    byPath || (counts.get(flowNameOf(f)) ?? 0) > 1 ? [f] : [flowNameOf(f), f],
   );
 }
 
@@ -108,7 +135,7 @@ async function execute(
   });
   const report = await readReport(result.junitPath);
   const summary = summarize(result, report.xml, {
-    expectedFlows: expectedOf(flows),
+    expectedFlows: expectedOf(flows, report.xml),
   });
   return {
     code: exitCodeOf(summary.verdict),
@@ -125,7 +152,8 @@ async function execute(
 /** Tells where an uploaded build is, when the run after it did not finish with a verdict of its own. */
 const reportUploaded = (id: string | undefined): void => {
   if (id !== undefined)
-    process.stderr.write(
+    tell(
+      process.stderr,
       `flowctl: build ${terminalSafe(id, 40, true)} was uploaded; rerun with: flowctl mobile run --build ${terminalSafe(id, 40, true)}\n`,
     );
 };
@@ -136,9 +164,9 @@ const reportUploaded = (id: string | undefined): void => {
  * @remarks The verdict is Tapflow's exit code and JUnit report and nothing else (ADR 0051 decision 7). Flows are the
  *   `tapflow.flows` globs expanded by `matchFlows`, and every one must have its own passed testcase. The report
  *   directory is a fresh `mkdtemp` directory under the system temp directory, removed afterwards unless `--artifacts`
- *   keeps it (then its path is printed). SIGINT, SIGTERM and SIGHUP are handled from before the upload until the
+ *   keeps it (then its path is printed). SIGINT, SIGTERM, SIGHUP, SIGQUIT and SIGUSR2 are handled from before the upload until the
  *   directory is removed: the first stops the upload or the run and ends it `cancelled` (exit 2), later ones are
- *   ignored. SIGKILL of flowctl itself cannot be handled.
+ *   ignored. Writes to a closed terminal never skip the cleanup. SIGKILL of flowctl itself cannot be handled.
  * @returns 0 passed, 1 failed, 2 error or cancelled.
  * @throws {ConfigError} when no flows are configured, a glob matches nothing, `tapflow` cannot be found, or a step
  *   cannot be done.
@@ -155,11 +183,19 @@ export async function mobileRun(
   const flows = matchFlows(res.root, res.flows);
   const target = { res, token: mobileToken(res, deps) };
   const launcher = launcherFor(deps, res.root);
+  const say = (text: string): void => {
+    try {
+      write(text);
+    } catch {
+      return;
+    }
+  };
   const stop = stopOnSignals();
   let uploaded: string | undefined;
   try {
     let buildId = values.build ?? '';
     if (values.upload) {
+      stop.phase('upload');
       try {
         buildId = await raceAbort(
           stop.signal,
@@ -167,10 +203,15 @@ export async function mobileRun(
         );
       } catch (e) {
         if (!(e instanceof CancelledError) && !stop.signal.aborted) throw e;
-        write('mobile run: cancelled (stopped during the upload)\n');
+        say('mobile run: cancelled (stopped during the upload)\n');
+        tell(
+          process.stderr,
+          'flowctl: upload was cancelled; a build may exist on the relay\n',
+        );
         return 2;
       }
       uploaded = buildId;
+      stop.phase('setup');
     }
     const reportDir = await failClosed(target.token, 'report directory', () =>
       realpath(tmpdir()).then((t) => mkdtemp(join(t, 'flowctl-tapflow-'))),
@@ -178,6 +219,7 @@ export async function mobileRun(
     const keep = values.artifacts;
     let code: number;
     try {
+      stop.phase('run');
       const done = await failClosed(target.token, 'mobile run', () =>
         execute(target, flows, buildId, reportDir, {
           values,
@@ -188,19 +230,22 @@ export async function mobileRun(
           keep,
         }),
       );
-      write(done.text);
+      stop.phase('cleanup');
+      say(done.text);
       code = done.code;
     } finally {
+      stop.phase('cleanup');
       if (!keep)
         await rm(reportDir, { recursive: true, force: true }).catch(() => {
-          process.stderr.write(
+          tell(
+            process.stderr,
             `flowctl: warning: could not remove ${terminalSafe(reportDir, 300, true)}\n`,
           );
         });
     }
     if (stop.signal.aborted && code !== 2) {
-      process.stderr.write(
-        'flowctl: a stop signal arrived before the run ended; reported as cancelled\n',
+      say(
+        'mobile run: result overridden: stop signal received; exit 2 (the summary above is not the outcome)\n',
       );
       code = 2;
     }

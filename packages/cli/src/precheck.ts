@@ -65,7 +65,7 @@ const MOBILE_ACCEPTS: Partial<Record<Runnable, readonly string[]>> = {
  *
  * @throws {ConfigError} naming the option.
  */
-function checkForeignOptions(name: Runnable, v: Values): void {
+export function checkForeignOptions(name: Runnable, v: Values): void {
   const accepted = MOBILE_ACCEPTS[name] ?? [];
   for (const option of MOBILE_ONLY) {
     const given = v[option] !== undefined && v[option] !== false;

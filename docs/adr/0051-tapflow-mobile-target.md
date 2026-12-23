@@ -115,7 +115,7 @@ never released in an earlier shape, so no migration exists and an older pre-rele
    second way to say the same thing. Revisit if scope grows beyond page origins.
 Core ships the helpers for decisions 7 to 10: `tokenEnvState`, `readTokenEnv`, `openContained` and `matchFlows`. The
 CLI uses them for what it reads itself (the token, the build file, the flow list); the Tapflow package re-confines every
-path it is given and does not rely on them. The CLI calls three of them: `resolveTapflow` (through `mobileSettings`) and `tokenEnvState` in both commands, `openContained` in `mobile upload` and in `mobile run --upload`, and `matchFlows` in `mobile run`. `readTokenEnv` is not called: the CLI needs the reason an unusable token is refused, which only `tokenEnvState` gives.
+path it is given and does not rely on them. The CLI calls `resolveTapflow` (through `mobileSettings`) and `tokenEnvState` in both commands, `openContained` in `mobile upload` and in `mobile run --upload`, and `matchFlows` in `mobile run`. Of the four helpers listed above only `tokenEnvState`, `openContained` and `matchFlows` are used; `readTokenEnv` is not called, because the CLI needs the reason an unusable token is refused, which only `tokenEnvState` gives.
 
 7. **Verdict (runner; implemented in `mobile run`, which expects one passed testcase per flow file).** The status comes from the exit code and the JUnit file and from nothing else. Exit `0` with a
    readable JUnit that holds at least one testcase and no failure or error element is `passed`. Exit `0` with a

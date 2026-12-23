@@ -5,13 +5,24 @@ import { childEnv } from '@flowctl/tapflow';
 import type { CliDeps } from './deps.js';
 import { terminalSafe } from './summary.js';
 
+/** How `inside` resolves links and compares spellings; the defaults are the real file system and platform. */
+export interface PathTools {
+  real: (path: string) => string;
+  fold: boolean;
+}
+
+const DEFAULT_TOOLS: PathTools = {
+  real: (path) => realpathSync.native(path),
+  fold: process.platform === 'darwin' || process.platform === 'win32',
+};
+
 /** `path` with the longest existing part replaced by its real path, so a link in front of a missing folder counts. */
-function realish(path: string): string {
+export function realish(path: string, real: PathTools['real']): string {
   const missing: string[] = [];
   let cur = path;
   for (;;) {
     try {
-      return join(realpathSync(cur), ...missing.reverse());
+      return join(real(cur), ...missing.reverse());
     } catch {
       const parent = dirname(cur);
       if (parent === cur) return path;
@@ -21,10 +32,22 @@ function realish(path: string): string {
   }
 }
 
-/** True when `path` is `root` or inside it, as written and by real path; `root` is a real path. */
-function inside(root: string, path: string): boolean {
-  const under = (p: string): boolean => p === root || p.startsWith(root + sep);
-  return under(path) || under(realish(path));
+/**
+ * True when `path` is `root` or inside it, in any spelling: as written or by real path (the native one, which also
+ * gives a folder its true letter case), for `root` and for `path`. On a case-insensitive platform the spellings are
+ * compared case-folded.
+ */
+export function inside(
+  root: string,
+  path: string,
+  tools: PathTools = DEFAULT_TOOLS,
+): boolean {
+  const norm = (p: string): string => (tools.fold ? p.toLowerCase() : p);
+  const roots = [root, realish(root, tools.real)].map(norm);
+  const paths = [path, realish(path, tools.real)].map(norm);
+  return roots.some((r) =>
+    paths.some((p) => p === r || p.startsWith(r.endsWith(sep) ? r : r + sep)),
+  );
 }
 
 /** What `mobile run` starts: the executable (`undefined` lets the package use `tapflow`) and the child's environment. */

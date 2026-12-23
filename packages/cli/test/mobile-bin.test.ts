@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -119,7 +120,17 @@ describe('mobile run expects each flow once', () => {
       tmpdir: tmp,
     });
     expect(r.code).toBe(0);
-    const a = join(p.root, 'mobile/a/login.yaml');
+    const real = realpathSync(p.root);
+    const a = join(real, 'mobile/a/login.yaml');
+    const b = join(real, 'mobile/b/login.yaml');
+    const both = fakeTapflow({
+      junit: `<testsuites><testsuite><testcase name="login" classname="${a}"/><testcase name="login" classname="${b}"/></testsuite></testsuites>`,
+    });
+    const r1 = await run(p, ['mobile', 'run', '--build', '9'], {
+      tapflowBin: both.bin,
+      tmpdir: tmp,
+    });
+    expect(r1.code).toBe(0);
     const retried = fakeTapflow({
       junit: `<testsuites><testsuite><testcase name="login" classname="${a}"/><testcase name="login" classname="${a}"/></testsuite></testsuites>`,
     });

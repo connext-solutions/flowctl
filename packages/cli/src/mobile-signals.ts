@@ -1,7 +1,16 @@
 import { DRAIN_MS, KILL_GRACE_MS } from '@flowctl/tapflow';
 
-/** The signals that stop a mobile command: Ctrl-C, a plain kill and a closed terminal. */
-const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+/**
+ * The signals that stop a mobile command: Ctrl-C, a plain kill, a closed terminal, a quit (Ctrl-backslash) and
+ * SIGUSR2. Each of them ends the process by default, which would orphan the detached `tapflow` child.
+ */
+export const STOP_SIGNALS = [
+  'SIGINT',
+  'SIGTERM',
+  'SIGHUP',
+  'SIGQUIT',
+  'SIGUSR2',
+] as const;
 
 /** The seconds Tapflow may take to stop after the first signal (its kill grace plus the pipe drain time). */
 export const STOP_WAIT_SECONDS = Math.ceil((KILL_GRACE_MS + DRAIN_MS) / 1000);
@@ -11,31 +20,61 @@ export class CancelledError extends Error {
   override readonly name = 'CancelledError';
 }
 
+/** What the command is doing, which decides what the stop notice says. */
+export type Phase = 'setup' | 'upload' | 'run' | 'cleanup';
+
 /** The stop state of one command: its signal aborts on the first stop signal; `dispose` removes the handlers. */
 export interface StopSignals {
   readonly signal: AbortSignal;
+  /** Tells which step the command is in, so the stop notice names it. */
+  phase(next: Phase): void;
   dispose(): void;
 }
 
+/** Writes `text` to `stream` and never throws: a closed terminal or pipe must not end a command that is cleaning up. */
+export function tell(stream: NodeJS.WriteStream, text: string): void {
+  try {
+    stream.write(text);
+  } catch {
+    return;
+  }
+}
+
+const NOTICE: Record<Phase, string> = {
+  setup: 'stopping; further signals are ignored',
+  upload: 'stopping the upload; further signals are ignored',
+  run: `stopping, waiting up to ${STOP_WAIT_SECONDS}s for tapflow to exit and cleaning up; further signals are ignored`,
+  cleanup: 'stopping; finishing the cleanup; further signals are ignored',
+};
+
 /**
- * Listens for SIGINT, SIGTERM and SIGHUP until `dispose`. The first one aborts `signal` and prints one line; every
- * later one is ignored on purpose, so a second Ctrl-C cannot kill flowctl while the detached `tapflow` child still
- * holds the token and the report directory has not been removed. The handlers stay until the caller has cleaned up.
+ * Listens for the {@link STOP_SIGNALS} until `dispose`. The first one aborts `signal` and prints one best-effort line;
+ * every later one is ignored on purpose, so a second Ctrl-C cannot kill flowctl while the detached `tapflow` child
+ * still holds the token and the report directory has not been removed. The handlers stay until the caller has cleaned
+ * up. A no-op `error` listener sits on stdout and stderr for the same time, so a closed terminal (EPIPE) cannot raise
+ * an unhandled error and end the process before the cleanup.
  */
 export function stopOnSignals(): StopSignals {
   const control = new AbortController();
+  let phase: Phase = 'setup';
+  const quiet = (): void => undefined;
   const onSignal = (): void => {
     if (control.signal.aborted) return;
     control.abort();
-    process.stderr.write(
-      `flowctl: stopping, waiting up to ${STOP_WAIT_SECONDS}s for tapflow to exit and cleaning up; further signals are ignored\n`,
-    );
+    tell(process.stderr, `flowctl: ${NOTICE[phase]}\n`);
   };
+  process.stdout.on('error', quiet);
+  process.stderr.on('error', quiet);
   for (const s of STOP_SIGNALS) process.on(s, onSignal);
   return {
     signal: control.signal,
+    phase: (next) => {
+      phase = next;
+    },
     dispose: () => {
       for (const s of STOP_SIGNALS) process.off(s, onSignal);
+      process.stdout.off('error', quiet);
+      process.stderr.off('error', quiet);
     },
   };
 }

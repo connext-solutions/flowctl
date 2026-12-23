@@ -90,6 +90,8 @@ export interface FakeMode {
   stdout?: string;
   stderr?: string;
   hang?: boolean;
+  /** With `hang`: ignores SIGTERM, so only the kill after the grace ends it. */
+  ignoreTerm?: boolean;
   /** Leaves a read-only folder with a file in the report directory, so removing it fails. */
   lock?: boolean;
 }
@@ -105,7 +107,7 @@ export function fakeTapflow(mode: FakeMode): { bin: string; dir: string } {
 const fs = require('node:fs');
 const mode = JSON.parse(fs.readFileSync(__dirname + '/mode.json', 'utf8'));
 const arg = (n) => { const a = process.argv.find((x) => x.startsWith('--' + n + '=')); return a && a.slice(n.length + 3); };
-fs.writeFileSync(__dirname + '/record.json', JSON.stringify({ argv: process.argv.slice(2), token: process.env.TAPFLOW_TOKEN ?? null, env: Object.keys(process.env), cwd: process.cwd(), path: process.env.PATH ?? null }));
+fs.writeFileSync(__dirname + '/record.json', JSON.stringify({ pid: process.pid, argv: process.argv.slice(2), token: process.env.TAPFLOW_TOKEN ?? null, env: Object.keys(process.env), cwd: process.cwd(), path: process.env.PATH ?? null }));
 const junit = arg('junit');
 const flows = process.argv.slice(2).filter((x) => /\\.ya?ml$/.test(x));
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -116,7 +118,7 @@ if (art) { fs.mkdirSync(art, { recursive: true }); fs.writeFileSync(art + '/shot
 if (mode.stdout) process.stdout.write(mode.stdout.replaceAll('$TOKEN', process.env.TAPFLOW_TOKEN ?? ''));
 if (mode.lock && art) { fs.mkdirSync(art + '/locked'); fs.writeFileSync(art + '/locked/f', 'x'); fs.chmodSync(art + '/locked', 0o555); }
 if (mode.stderr) process.stderr.write(mode.stderr);
-if (mode.hang) { process.on('SIGTERM', () => process.exit(143)); setInterval(() => {}, 1000); }
+if (mode.hang) { process.on('SIGTERM', () => { if (!mode.ignoreTerm) process.exit(143); }); setInterval(() => {}, 1000); }
 else process.exit(mode.exit ?? 0);
 `,
   );
@@ -125,6 +127,7 @@ else process.exit(mode.exit ?? 0);
 }
 
 interface ChildRecord {
+  pid: number;
   argv: string[];
   token: string | null;
   env: string[];

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCli } from '../src/main.js';
+import { parseErrorText } from '../src/report-error.js';
 
 let err: string[];
 beforeEach(() => {
@@ -11,7 +12,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const TOKEN_LIKE = '--tflw_pat_Zk3Qp9Wm7Xc2Vb5N8abcdef0123456789';
+const SECRET = 'tflw_pat_Zk3Qp9Wm7Xc2Vb5N8abcdef0123456789';
+const TOKEN_LIKE = `--${SECRET}`;
 
 describe('an argument parse error is safe to print', () => {
   it.each([
@@ -27,20 +29,54 @@ describe('an argument parse error is safe to print', () => {
       expect(err.join('')).not.toContain(c);
   });
 
-  it('shows only a short prefix of a long option name, in every place it appears', async () => {
-    await runCli(['mobile', 'upload', TOKEN_LIKE], {
-      openStore: () => undefined,
-    });
+  it.each([
+    `--$&${SECRET}`,
+    `--$'${SECRET}`,
+    `--$\`${SECRET}`,
+    `--${SECRET}`,
+    `--${SECRET.slice(0, 12)}`,
+    `--${SECRET}=value`,
+  ])('never echoes any part of the unknown option %s', async (option) => {
+    await runCli(['mobile', 'upload', option], { openStore: () => undefined });
     const text = err.join('');
-    expect(text).toContain("Unknown option '--tflw_pat_Zk3Qp…");
-    expect(text).not.toContain('Zk3Qp9Wm');
-    expect(text).not.toContain('0123456789');
+    expect(text).toContain('Unknown option (name hidden)');
+    expect(text).not.toContain(SECRET.slice(0, 8));
+    expect(text).not.toContain('--$');
   });
 
-  it('escapes an escape sequence in the option name', async () => {
+  it('hides the escape sequence of an unknown option instead of echoing it', async () => {
     await runCli(['mobile', 'upload', '--bogus\u001b[2J'], {
       openStore: () => undefined,
     });
-    expect(err.join('')).toContain('\\u{001B}');
+    expect(err.join('')).toContain('Unknown option (name hidden)');
+    expect(err.join('')).not.toContain('bogus');
+  });
+
+  it('keeps the name of a known option when its value is missing', async () => {
+    const code = await runCli(['mobile', 'run', '--build'], {
+      openStore: () => undefined,
+    });
+    expect(code).toBe(2);
+    expect(err.join('')).toContain("Option '--build <value>' argument missing");
+  });
+
+  it('expands no replacement pattern of its own', () => {
+    expect(parseErrorText("Option '--$&evil' x", ['build'])).toBe(
+      "Option '(hidden)' x",
+    );
+  });
+});
+
+describe('an unknown trust word is echoed short and escaped', () => {
+  it.each([
+    [['trust', SECRET]],
+    [['trust', `x\u001b[2J${SECRET}`]],
+    [['trust', 'add', SECRET]],
+  ])('%j', async (argv) => {
+    const code = await runCli(argv, { openStore: () => undefined });
+    expect(code).toBe(2);
+    const text = err.join('');
+    expect(text).not.toContain(SECRET.slice(0, 20));
+    expect(text).not.toContain('\u001b');
   });
 });

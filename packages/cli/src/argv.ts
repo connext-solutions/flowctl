@@ -7,6 +7,7 @@ import {
   TRUST_SUBCOMMANDS,
 } from '@flowctl/core';
 import type { parseArgs } from 'node:util';
+import { echoWord } from './report-error.js';
 import { USAGE } from './usage.js';
 
 /** The options every command accepts; each command reads only its own. */
@@ -103,11 +104,11 @@ export function usageError(name: string, positionals: string[]): number {
   if (command === 'trust' && sub !== undefined && !isCommand(name)) {
     if (GROUPS.has(sub)) {
       if (kind !== undefined)
-        text = `flowctl: "trust ${sub} ${kind}" is not available yet.\n${USAGE}`;
+        text = `flowctl: "trust ${echoWord(sub)} ${echoWord(kind)}" is not available yet.\n${USAGE}`;
     } else if (TRUST_SUBCOMMANDS.includes(sub))
-      text = `flowctl: "trust ${sub}" is not available yet.\n${USAGE}`;
+      text = `flowctl: "trust ${echoWord(sub)}" is not available yet.\n${USAGE}`;
     else
-      text = `flowctl: "trust ${sub}" is not a trust subcommand; to consent to a flow's hooks run: flowctl trust hook ${sub}`;
+      text = `flowctl: "trust ${echoWord(sub)}" is not a trust subcommand; to consent to a flow's hooks run: flowctl trust hook ${echoWord(sub)}`;
   }
   process.stderr.write(`${text}\n`);
   return 2;

@@ -120,11 +120,15 @@ belongs in core, not here.
 `flowctl mobile upload` and `flowctl mobile run` (early, ADR 0051) are guarded and non-interactive. They read the
 trust-narrowed `tapflow` block, take the token only from the variable the owner granted (`CliDeps.env`, filled once
 by `main`), and call `@flowctl/tapflow`. `mobile run` uses a fresh temp report directory (kept with `--artifacts`),
-aborts the run on SIGINT or SIGTERM, and passes every string it prints through the package's masking and the CLI's
+aborts the run on SIGINT, SIGTERM, SIGHUP, SIGQUIT or SIGUSR2, and passes every string it prints through the package's masking and the CLI's
 terminal-safe escaping. See [docs/guide.md](../../docs/guide.md#running-mobile-flows).
 
-Things to know before you use them: `--artifacts` keeps the raw `junit.xml` and screenshots in a private temp
-directory that is never cleaned up, so treat it as sensitive; on a failed run the last 30 lines of Tapflow's output
-are printed with only the Tapflow token masked, so keep other secrets out of flows; `--timeout` applies to each phase
-(upload and run) when `--upload` is used; `tapflow` is found only on absolute `PATH` entries and never inside the
-repository; a flow file name with an invisible character makes the JUnit report unreadable.
+Things to know before you use them: `--artifacts` keeps the report directory (it is not removed) with the raw
+`junit.xml` and screenshots, so treat it as sensitive; on a failed run the last 30 lines of Tapflow's output are
+printed with only the Tapflow token masked, so keep other secrets out of flows; `--timeout` applies to each phase
+(upload and run) when `--upload` is used; `tapflow` is found only on absolute `PATH` entries and is refused when its
+path or real path is inside the repository; `--label` and `--status` apply only with `--upload`; a flow file name with
+an invisible character makes the JUnit report unreadable. On a stop signal flowctl kills the process group after a
+7-second grace; a grandchild that calls `setsid` or a child stuck in uninterruptible I/O can survive, a hung cleanup
+can only be ended with SIGKILL of flowctl, and the relay, device and token variable cannot be changed by a flag or an
+environment variable (`PATH`, `TMPDIR` and `HOME` still matter).
