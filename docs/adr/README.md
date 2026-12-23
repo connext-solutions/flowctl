@@ -91,3 +91,4 @@ superseded_by: "0007"  # only when status: superseded
 | [0049](0049-ci-bundle-first-slice.md) | The first CI slice builds the signed layout only: `trust export --for-ci`, `trust verify-bundle --install` and `--ci-pin` | accepted |
 | [0050](0050-incomplete-outcome.md) | No `incomplete` status: a run without a trustworthy verdict is already `error` or `escalated`; a pass on a truncated map gets an opt-in flag | accepted |
 | [0051](0051-tapflow-mobile-target.md) | Tapflow mobile target: the verdict is Tapflow's exit code and JUnit, and each relay, token variable and env comes from an owner-signed grant in the trust store | proposed |
+| [0052](0052-tapflow-npm-package.md) | `@flowctl/tapflow` is the fourth npm package, published between core and cli, with a registry preflight that fails before anything is published | proposed |
