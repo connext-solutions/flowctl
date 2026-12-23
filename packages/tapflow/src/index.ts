@@ -20,7 +20,7 @@ export { buildArgs, outcomeOfExit } from './run-args.js';
 export type { RunOptions, RunOutcome } from './run-args.js';
 export type { ChildLike, RunResult, SpawnArgs, SpawnFn } from './run.js';
 export { flowNameOf, readJunit, summarize } from './summarize.js';
-export type { ExpectedFlow } from './expected.js';
+export type { ExpectedFlow, MatchBy } from './expected.js';
 export type {
   JunitState,
   SummarizeOptions,

@@ -46,7 +46,7 @@ flowctl can test mobile apps: upload a build, run Tapflow flow files headless, r
   `neutralizeTail` (flow names keep U+200C/U+200D, other zero-width characters are refused when the report is
   read). `redact` is for accidental echo only; README lists the encodings it does not cover.
 - **Report names are exact.** A testcase name that cleaning or trimming would change makes the report
-  `malformed`; `expectedFlows` is matched against `passed` testcases only, one testcase per entry; an alias matches the testcase `name` or `classname` (exact), so a flow with a custom `name:` is found by its file path.
+  `malformed`; `expectedFlows` is matched against `passed` testcases only, one testcase per entry; an alias matches the testcase `name` or `classname` (exact), so a flow with a custom `name:` is found by its file path. `matchBy: 'classname'` matches the `classname` only and fails closed (`error`) when any testcase has none; use it when one flow's `name:` could equal another flow's path.
 - **Stale reports.** `runFlows` deletes `junitPath` before spawning; `readJunitFile` bounds the read at 512 KB.
 - **Parsing untrusted XML.** `parseJunitReport` is a hand-written single-pass scanner: `indexOf` for
   terminators, character loops for attributes and references, no regular expression over the document, tags

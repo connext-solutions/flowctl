@@ -1,6 +1,9 @@
 import { cleanText } from './clean-text.js';
 import { TapflowRunError } from './errors.js';
 
+/** What an expected name is compared with: a testcase's `name` or `classname` (the default), or its `classname` only. */
+export type MatchBy = 'name-or-classname' | 'classname';
+
 /** One flow the run was asked to execute: a name, or the names it may be reported under. */
 export type ExpectedFlow = string | readonly string[];
 
@@ -26,20 +29,30 @@ const label = (names: readonly string[]): string => {
  * is a bipartite matching (augmenting paths), so a list of alternative names never takes a testcase that
  * another entry needs, and two entries with the same name need two testcases. A name of an entry matches a
  * testcase when it equals the testcase's `name` or its `classname`, compared exactly after `trim` of the
- * expected side (testcase names are never altered; see `parseJunitReport`).
+ * expected side (testcase names are never altered; see `parseJunitReport`). With `by` set to `classname` only
+ * the `classname` counts and a testcase without one matches nothing, so a testcase whose `name` is another
+ * flow's path cannot stand in for that flow.
  * The search is iterative (an explicit stack), and entries are capped at {@link MAX_EXPECTED} and names per
  * entry at {@link MAX_ALIASES}.
  * @throws {TapflowRunError} `invalid_input` over a cap.
  * @param passed The testcases whose status is `passed`.
+ * @param by What a name is compared with; the default is the `name` or the `classname`.
  * @returns A display label (cleaned, at most 100 characters) per unmatched entry.
  */
 export function missingFlows(
   expected: readonly ExpectedFlow[],
   passed: readonly PassedFlow[],
+  by: MatchBy = 'name-or-classname',
 ): string[] {
   const slotsOf = new Map<string, number[]>();
   passed.forEach((flow, slot) => {
-    for (const key of new Set([flow.name, flow.classname ?? flow.name])) {
+    const keys =
+      by === 'classname'
+        ? flow.classname === undefined
+          ? []
+          : [flow.classname]
+        : [flow.name, flow.classname ?? flow.name];
+    for (const key of new Set(keys)) {
       const list = slotsOf.get(key);
       if (list === undefined) slotsOf.set(key, [slot]);
       else list.push(slot);

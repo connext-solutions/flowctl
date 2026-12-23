@@ -4,7 +4,7 @@ import type { RunOutcome } from './run-args.js';
 import type { RunResult } from './run.js';
 import { TapflowRunError } from './errors.js';
 import { neutralizeTail } from './tail.js';
-import { missingFlows, type ExpectedFlow } from './expected.js';
+import { missingFlows, type ExpectedFlow, type MatchBy } from './expected.js';
 import { MAX_SECRETS, redactAll } from './redact.js';
 import { isUsableSecret } from './relay.js';
 import { secretOf } from './secret-of.js';
@@ -64,6 +64,12 @@ export type SummarizeOptions = {
    */
   readonly expectedFlows?: readonly ExpectedFlow[];
   /**
+   * What an expected name is compared with. The default, `name-or-classname`, accepts either. `classname` accepts
+   * the `classname` only (a testcase called like another flow's path cannot stand in for it) and fails closed:
+   * a run whose report has any testcase without a `classname` is an `error`, never a pass.
+   */
+  readonly matchBy?: MatchBy;
+  /**
    * Secrets to mask in every string of the summary (flow names and messages, the report problem, the hint).
    * The token of the run is masked without being listed when `run` is the object `runFlows` returned.
    */
@@ -96,7 +102,7 @@ export function flowNameOf(path: string): string {
  * `junitPath` before it spawns, so a stale report cannot be mistaken for this run's.
  * 5. With `expectedFlows`, an otherwise passing run is `error` unless every expected entry is matched by its
  * own testcase with status `passed` (a skipped or failed testcase never counts; one testcase satisfies one
- * entry; an alias list needs one of its names; a name matches a testcase's `name` or its `classname`). The hint lists the missing ones. Without `expectedFlows`,
+ * entry; an alias list needs one of its names; a name matches a testcase's `name` or its `classname`, or with `matchBy: 'classname'` its `classname` only, and then a report with any testcase lacking a `classname` is an `error`). The hint lists the missing ones. Without `expectedFlows`,
  * exit 0 and any one passed testcase is a pass: a flow that never ran cannot be noticed, so the CLI should
  * pass the flows it asked for. Retries are fine (the report may hold more testcases than flows).
  *
@@ -134,7 +140,12 @@ export function summarize(
       neutralizeTail(redactAll(text, secrets, { keepJoiners }));
   const scrub = scrubWith(false);
   const scrubName = scrubWith(true);
-  const summary = decide(run, readJunit(junitXml), options.expectedFlows ?? []);
+  const summary = decide(
+    run,
+    readJunit(junitXml),
+    options.expectedFlows ?? [],
+    options.matchBy ?? 'name-or-classname',
+  );
   const junit: JunitState = summary.junit.available
     ? {
         ...summary.junit,
@@ -161,6 +172,7 @@ function decide(
   run: RunResult,
   junit: JunitState,
   expected: readonly ExpectedFlow[],
+  by: MatchBy,
 ): TapflowSummary {
   const flows = junit.available ? junit.flows : [];
   const counts = { passed: 0, failed: 0, error: 0, skipped: 0 };
@@ -182,10 +194,18 @@ function decide(
       verdict = 'error';
       hint =
         'tapflow exited 0 but no flow ran (every flow was skipped); no pass is claimed.';
+    } else if (
+      by === 'classname' &&
+      flows.some((f) => f.classname === undefined)
+    ) {
+      verdict = 'error';
+      hint =
+        'tapflow exited 0 but the report does not name every flow by its path (a testcase has no classname); no pass is claimed.';
     } else {
       const missing = missingFlows(
         expected,
         flows.filter((f) => f.status === 'passed'),
+        by,
       );
       if (missing.length > 0) {
         verdict = 'error';
