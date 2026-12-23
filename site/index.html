@@ -5,58 +5,302 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>flowctl: web-flow tests where the AI never decides pass or fail</title>
 <meta name="description" content="A model explores your web app, checks you write in advance decide the verdict, and saved flows replay with no model.">
+<link rel="canonical" href="https://connext-solutions.github.io/flowctl/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="flowctl">
+<meta property="og:title" content="flowctl: web-flow tests where the AI never decides pass or fail">
+<meta property="og:description" content="A model explores your web app, checks you write in advance decide the verdict, and saved flows replay with no model.">
+<meta property="og:url" content="https://connext-solutions.github.io/flowctl/">
+<meta property="og:image" content="https://connext-solutions.github.io/flowctl/media/replay-failed.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="flowctl: web-flow tests where the AI never decides pass or fail">
+<meta name="twitter:description" content="A model explores your web app, checks you write in advance decide the verdict, and saved flows replay with no model.">
+<meta name="twitter:image" content="https://connext-solutions.github.io/flowctl/media/replay-failed.png">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234338ca'/%3E%3Cpath d='M9 16l5 5 9-10' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-  :root { color-scheme: light dark; --fg:#1a1a1a; --bg:#fff; --muted:#5b6470; --line:#e2e5e9; --accent:#0b5fff; --code:#f4f5f7; }
-  @media (prefers-color-scheme: dark) { :root { --fg:#e8eaed; --bg:#121417; --muted:#9aa3ad; --line:#2a2f36; --accent:#6ea0ff; --code:#1c2026; } }
-  * { box-sizing: border-box; }
-  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); background:var(--bg); }
-  main { max-width:760px; margin:0 auto; padding:56px 20px 72px; }
-  h1 { font-size:2.4rem; line-height:1.2; margin:0 0 .4em; }
-  h2 { font-size:1.4rem; margin:2.2em 0 .5em; }
-  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 1.2em; }
-  a { color:var(--accent); }
-  img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
-  figcaption { color:var(--muted); font-size:.9rem; margin-top:.4em; }
-  pre { background:var(--code); padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.9rem; }
-  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-  table { border-collapse:collapse; width:100%; font-size:.95rem; }
-  th,td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; }
-  .links a { margin-right:1.2em; }
-  footer { margin-top:3em; color:var(--muted); font-size:.9rem; }
+  :root {
+    color-scheme: light dark;
+    --bg:#ffffff; --bg-alt:#f6f7fb; --fg:#12141a; --muted:#505968; --line:#e1e4ec;
+    --card:#ffffff; --code:#f1f2f8; --accent:#4338ca; --accent-fg:#ffffff; --accent-soft:rgba(67,56,202,.09);
+    --ok:#047857; --bad:#b91c1c; --glow:rgba(99,102,241,.22); --shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0b0d12; --bg-alt:#10131a; --fg:#eceef3; --muted:#a0a8b6; --line:#232937;
+      --card:#141822; --code:#0f121a; --accent:#a5b4fc; --accent-fg:#0b0d12; --accent-soft:rgba(165,180,252,.12);
+      --ok:#34d399; --bad:#f87171; --glow:rgba(99,102,241,.28); --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:72px; }
+  body { margin:0; font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--fg); background:var(--bg); -webkit-font-smoothing:antialiased; }
+  a { color:var(--accent); text-underline-offset:3px; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:6px; }
+  code,pre,kbd { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 20px; }
+  .skip { position:absolute; left:-999px; top:8px; background:var(--accent); color:var(--accent-fg); padding:8px 14px; border-radius:8px; z-index:100; }
+  .skip:focus { left:12px; }
+
+  header.nav { position:sticky; top:0; z-index:50; background:color-mix(in srgb,var(--bg) 82%,transparent); backdrop-filter:saturate(1.4) blur(12px); -webkit-backdrop-filter:saturate(1.4) blur(12px); border-bottom:1px solid var(--line); }
+  .nav .wrap { display:flex; align-items:center; justify-content:space-between; height:60px; gap:16px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.05rem; color:var(--fg); text-decoration:none; }
+  .brand svg { width:26px; height:26px; }
+  .nav nav { display:flex; align-items:center; gap:4px; }
+  .nav nav a { color:var(--muted); text-decoration:none; padding:8px 12px; border-radius:8px; font-size:.93rem; font-weight:500; }
+  .nav nav a:hover { color:var(--fg); background:var(--accent-soft); }
+  .nav nav a.gh { color:var(--fg); border:1px solid var(--line); }
+  @media (max-width:640px) { .nav nav a.opt { display:none; } }
+
+  .btn { display:inline-flex; align-items:center; gap:8px; padding:11px 20px; border-radius:10px; font-weight:600; font-size:.97rem; text-decoration:none; border:1px solid var(--line); color:var(--fg); background:var(--card); transition:transform .15s,box-shadow .15s,background .15s; }
+  .btn:hover { transform:translateY(-1px); box-shadow:var(--shadow); }
+  .btn.primary { background:var(--accent); color:var(--accent-fg); border-color:transparent; }
+  .btn svg { width:18px; height:18px; fill:currentColor; }
+
+  .hero { position:relative; overflow:hidden; text-align:center; padding:88px 0 72px; }
+  .hero::before { content:""; position:absolute; inset:-120px 0 auto 0; height:520px; background:radial-gradient(60% 60% at 50% 0%,var(--glow),transparent 70%); pointer-events:none; }
+  .hero .wrap { position:relative; }
+  .pill { display:inline-block; font-size:.82rem; font-weight:600; color:var(--accent); background:var(--accent-soft); padding:5px 14px; border-radius:999px; margin-bottom:22px; }
+  h1 { font-size:clamp(2.1rem,5.4vw,3.7rem); line-height:1.1; letter-spacing:-.02em; margin:0 auto 20px; max-width:20ch; }
+  h1 em { font-style:normal; color:var(--accent); }
+  .lead { font-size:clamp(1.05rem,2.2vw,1.25rem); color:var(--muted); max-width:46rem; margin:0 auto 32px; }
+  .cta { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-bottom:32px; }
+
+  .snippet { display:flex; align-items:stretch; max-width:100%; width:fit-content; min-width:0; margin:0 auto; background:var(--code); border:1px solid var(--line); border-radius:12px; text-align:left; box-shadow:var(--shadow); }
+  .snippet pre { margin:0; padding:14px 16px; overflow-x:auto; font-size:.86rem; line-height:1.5; flex:1 1 auto; min-width:0; }
+  .snippet .tok { color:var(--muted); user-select:none; }
+  .copy { flex:none; border:0; border-left:1px solid var(--line); background:transparent; color:var(--fg); padding:0 16px; cursor:pointer; font:600 .85rem system-ui,sans-serif; border-radius:0 12px 12px 0; min-width:84px; }
+  .copy:hover { background:var(--accent-soft); }
+  .copy[data-state="done"] { color:var(--ok); }
+
+  section { padding:72px 0; }
+  section.alt { background:var(--bg-alt); border-block:1px solid var(--line); }
+  .eyebrow { text-transform:uppercase; letter-spacing:.08em; font-size:.78rem; font-weight:700; color:var(--accent); margin:0 0 10px; }
+  h2 { font-size:clamp(1.6rem,3.4vw,2.3rem); line-height:1.2; letter-spacing:-.015em; margin:0 0 14px; }
+  .sub { color:var(--muted); max-width:44rem; margin:0 0 36px; font-size:1.05rem; }
+  .grid2 { display:grid; grid-template-columns:repeat(2,1fr); gap:20px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+  @media (max-width:820px) { .grid2,.grid3 { grid-template-columns:1fr; } }
+  .grid2>*,.grid3>*,.split>* { min-width:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:26px; box-shadow:var(--shadow); }
+  .card h3 { margin:0 0 8px; font-size:1.15rem; }
+  .card p { margin:0; color:var(--muted); }
+  .card p + p { margin-top:.8em; }
+  .card .ico { width:42px; height:42px; border-radius:11px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; margin-bottom:16px; }
+  .card .ico svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .step .num { font:700 .85rem ui-monospace,monospace; color:var(--accent); background:var(--accent-soft); width:34px; height:34px; border-radius:50%; display:grid; place-items:center; margin-bottom:14px; }
+  .tag { display:inline-block; font-size:.76rem; font-weight:700; padding:2px 10px; border-radius:999px; margin-top:14px; border:1px solid var(--line); color:var(--muted); }
+
+  figure { margin:0; }
+  .shot { border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:var(--shadow); background:var(--code); }
+  .shot img { display:block; width:100%; height:auto; }
+  figcaption { color:var(--muted); font-size:.92rem; margin-top:12px; text-align:center; }
+  .demo { max-width:880px; margin:0 auto; }
+
+  .split { display:grid; grid-template-columns:1fr 1.25fr; gap:36px; align-items:center; }
+  @media (max-width:820px) { .split { grid-template-columns:1fr; } }
+  .split .shot { box-shadow:var(--shadow); }
+  code.i { background:var(--code); border:1px solid var(--line); padding:1px 6px; border-radius:6px; font-size:.88em; }
+  .bad { color:var(--bad); font-weight:600; }
+
+  .block { margin-top:0; }
+  .block h3 { font-size:1.05rem; margin:0 0 10px; }
+  .block .snippet { margin:0; width:100%; }
+  .block p { color:var(--muted); margin:.9em 0 0; }
+
+  .note { border:1px solid var(--line); border-left:4px solid var(--accent); background:var(--card); border-radius:10px; padding:16px 20px; color:var(--muted); max-width:46rem; }
+  footer { border-top:1px solid var(--line); padding:36px 0 48px; color:var(--muted); font-size:.92rem; }
+  footer .wrap { display:flex; flex-wrap:wrap; gap:12px 28px; justify-content:space-between; }
+  footer a { color:var(--muted); }
+  footer a:hover { color:var(--accent); }
+
+  .reveal { opacity:0; transform:translateY(14px); transition:opacity .6s ease,transform .6s ease; }
+  .reveal.in { opacity:1; transform:none; }
+  @media (prefers-reduced-motion:reduce) {
+    html { scroll-behavior:auto; }
+    .reveal { opacity:1; transform:none; transition:none; }
+    .btn { transition:none; }
+    .btn:hover { transform:none; }
+  }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 </style>
 </head>
 <body>
-<main>
-  <h1>flowctl</h1>
-  <p class="lead">Test your web app with an AI agent, without letting the AI decide whether the test passed.</p>
-  <p class="links">
-    <a href="https://github.com/connext-solutions/flowctl">GitHub</a>
-    <a href="https://github.com/connext-solutions/flowctl/blob/main/docs/guide.md">Guide</a>
-    <a href="https://mcprush.com/connext-solutions/flowctl-mcp">mcprush</a>
-  </p>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="flowctl home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4338ca"/><path d="M9 16l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      flowctl
+    </a>
+    <nav aria-label="Primary">
+      <a class="opt" href="#how">How it works</a>
+      <a class="opt" href="#failure">Failure</a>
+      <a href="#install">Install</a>
+      <a class="gh" href="https://github.com/connext-solutions/flowctl">GitHub</a>
+    </nav>
+  </div>
+</header>
 
-  <figure>
-    <img src="media/replay-demo.gif" alt="A saved test replays with no AI on an app with a planted bug; the screen says the request was approved, but flowctl fails the test because the request sent type OT instead of LEAVE.">
-    <figcaption>A saved test replaying with no AI, first on an app with a planted bug, then on the fixed app. <a href="media/replay-demo.mp4">MP4</a></figcaption>
-  </figure>
+<main id="main">
+  <div class="hero" id="top">
+    <div class="wrap">
+      <span class="pill">v1.0 · Apache-2.0</span>
+      <h1>Test your web app with an AI agent, <em>without letting the AI decide</em> pass or fail</h1>
+      <p class="lead">A fast model finds the way through your app. Checks you write in advance decide the verdict. Saved tests replay with no AI: fast, free and the same every time.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/connext-solutions/flowctl">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          View on GitHub</a>
+        <a class="btn" href="https://github.com/connext-solutions/flowctl/blob/main/docs/guide.md">Read the guide</a>
+      </div>
+      <div class="snippet">
+        <pre><code id="hero-cmd"><span class="tok">$ </span>claude mcp add --scope user flowctl-mcp -- npx -y @flowctl/mcp --config &lt;flowctl.config.yaml&gt;</code></pre>
+        <button class="copy" type="button" data-copy="claude mcp add --scope user flowctl-mcp -- npx -y @flowctl/mcp --config <flowctl.config.yaml>" aria-label="Copy the Claude Code install command">Copy</button>
+      </div>
+    </div>
+  </div>
 
-  <h2>Two jobs, split</h2>
-  <p><strong>A fast AI model finds the way through your app</strong>: which buttons to click, what to type.</p>
-  <p><strong>Checks you write in advance decide pass or fail</strong>: "this request returns 201", "this text is on the page", "the URL ends with <code>/approvals</code>". The AI never gets a vote.</p>
-  <p>Once a test passes, flowctl saves it as a small YAML file. From then on it replays with no AI: fast, free and the same every time, on your machine or in CI.</p>
+  <section class="alt" id="split">
+    <div class="wrap">
+      <p class="eyebrow">The idea</p>
+      <h2>Two jobs, split</h2>
+      <p class="sub">An AI agent that tests an app tells you "it works". That answer is the model's opinion: it can be wrong and it can change between runs. flowctl takes the verdict away from the model.</p>
+      <div class="grid2">
+        <div class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></div>
+          <h3>A fast AI model finds the way</h3>
+          <p>It works out which buttons to click and what to type to get through your app.</p>
+          <span class="tag">Exploration</span>
+        </div>
+        <div class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div>
+          <h3>Checks you write in advance decide</h3>
+          <p>"This request returns 201", "this text is on the page", "the URL ends with <code class="i">/approvals</code>". The AI never gets a vote.</p>
+          <span class="tag">Verdict</span>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <h2>What a failure looks like</h2>
-  <p>Every step worked and the page said the request was approved. The app sent the wrong data: <code>"type":"OT"</code> instead of <code>"LEAVE"</code>. A check on the network request caught it.</p>
-  <img src="media/replay-failed.png" alt="Terminal output: the requestBody check failed and shows the body that was actually sent, with type OT; 0 passed, 1 failed">
+  <section id="how">
+    <div class="wrap">
+      <p class="eyebrow">How it works</p>
+      <h2>From a conversation to a test that runs in CI</h2>
+      <p class="sub">Once a test passes, flowctl saves it as a small YAML file.</p>
+      <div class="grid3">
+        <div class="card step reveal">
+          <div class="num">1</div>
+          <h3>Explore</h3>
+          <p>The model drives the browser through your app and the run is recorded.</p>
+        </div>
+        <div class="card step reveal">
+          <div class="num">2</div>
+          <h3>Assertions decide</h3>
+          <p>Network, text, URL, field value and console checks give the verdict. A recording is saved only after a confirming replay passes.</p>
+        </div>
+        <div class="card step reveal">
+          <div class="num">3</div>
+          <h3>Replay with no model</h3>
+          <p>From then on the flow replays with no AI at all, on your machine or in CI.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <h2>Install in a coding agent</h2>
-  <p>Needs Node 22.12 or newer. For Claude Code:</p>
-  <pre><code>claude mcp add --scope user flowctl-mcp -- npx -y @flowctl/mcp --config &lt;flowctl.config.yaml&gt;</code></pre>
-  <p>The <a href="https://github.com/connext-solutions/flowctl#quick-start">README</a> covers the CLI and the config file.</p>
+  <section class="alt" id="demo">
+    <div class="wrap">
+      <figure class="demo reveal">
+        <div class="shot">
+          <img src="media/replay-demo.gif" width="800" height="500" loading="lazy" decoding="async" alt="A saved test replays with no AI on an app with a planted bug; the screen says the request was approved, but flowctl fails the test because the request sent type OT instead of LEAVE.">
+        </div>
+        <figcaption>A saved test replaying with no AI, first on an app with a planted bug, then on the fixed app. <a href="media/replay-demo.mp4">MP4</a></figcaption>
+      </figure>
+    </div>
+  </section>
 
-  <p>flowctl is an early preview (v0.4): it works and is tested, but commands may still change. Run it only on apps and environments you are allowed to change.</p>
+  <section id="failure">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">Why it matters</p>
+        <h2>What a failure looks like</h2>
+        <p class="sub" style="margin-bottom:0">Every step worked and the page said the request was approved. The app sent the wrong data: <code class="i bad">"type":"OT"</code> instead of <code class="i">"LEAVE"</code>. A check on the network request caught it.</p>
+      </div>
+      <figure class="reveal">
+        <div class="shot"><img src="media/replay-failed.png" width="2200" height="414" loading="lazy" decoding="async" alt="Terminal output: the requestBody check failed and shows the body that was actually sent, with type OT; 0 passed, 1 failed"></div>
+      </figure>
+    </div>
+  </section>
 
-  <footer>Apache-2.0. <a href="https://github.com/connext-solutions/flowctl">connext-solutions/flowctl</a></footer>
+  <section class="alt" id="install">
+    <div class="wrap">
+      <p class="eyebrow">Install</p>
+      <h2>Install in a coding agent</h2>
+      <p class="sub">Needs Node 22.12 or newer.</p>
+      <div class="grid2">
+        <div class="card block reveal">
+          <h3>Claude Code (MCP)</h3>
+          <div class="snippet">
+            <pre><code><span class="tok">$ </span>claude mcp add --scope user flowctl-mcp -- npx -y @flowctl/mcp --config &lt;flowctl.config.yaml&gt;</code></pre>
+            <button class="copy" type="button" data-copy="claude mcp add --scope user flowctl-mcp -- npx -y @flowctl/mcp --config <flowctl.config.yaml>" aria-label="Copy the Claude Code install command">Copy</button>
+          </div>
+          <p>Replace the placeholder with the path to your config file.</p>
+        </div>
+        <div class="card block reveal">
+          <h3>CLI and config file</h3>
+          <p style="margin-top:0">Run saved flows from the terminal or in CI. The README covers the CLI and the config file.</p>
+          <p><a class="btn" href="https://github.com/connext-solutions/flowctl#quick-start">Quick start</a>
+          <a class="btn" href="https://mcprush.com/connext-solutions/flowctl-mcp">mcprush</a></p>
+        </div>
+      </div>
+      <p class="note" style="margin-top:28px">flowctl is v1.0: it works and is tested. The mobile target (Tapflow) and System 1 on Cloudflare Clef are experimental and may still change. Run it only on apps and environments you are allowed to change.</p>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <span>Apache-2.0 · <a href="https://github.com/connext-solutions/flowctl">connext-solutions/flowctl</a></span>
+    <span><a href="https://github.com/connext-solutions/flowctl/blob/main/docs/guide.md">Guide</a> · <a href="https://mcprush.com/connext-solutions/flowctl-mcp">mcprush</a> · <a href="https://github.com/connext-solutions/flowctl#quick-start">Quick start</a></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var buttons = document.querySelectorAll('.copy');
+  function fallback(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function done(btn, ok) {
+    btn.textContent = ok ? 'Copied' : 'Press Ctrl+C';
+    btn.setAttribute('data-state', ok ? 'done' : 'fail');
+    setTimeout(function () { btn.textContent = 'Copy'; btn.removeAttribute('data-state'); }, 2000);
+  }
+  buttons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy');
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(function () { done(btn, true); }, function () { done(btn, fallback(text)); });
+      } else { done(btn, fallback(text)); }
+    });
+  });
+  var items = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    items.forEach(function (el) { el.classList.add('in'); });
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: 0.12 });
+  items.forEach(function (el) { io.observe(el); });
+})();
+</script>
 </body>
 </html>
