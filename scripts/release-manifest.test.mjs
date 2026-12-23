@@ -56,4 +56,14 @@ describe('releaseManifest', () => {
     assert.equal(m.dependencies['@flowctl/tapflow'], real.version);
     assert.equal(m.dependencies['@flowctl/core'], real.version);
   });
+  it('publishes, and checks the registry, in the workflow in the same order as RELEASED', () => {
+    const yml = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
+    const lists = [...yml.matchAll(/^\s*PACKAGES: ([a-z ]+?)(?: #.*)?$/gm)].map((m) => m[1].trim().split(/\s+/));
+    assert.equal(lists.length, 1, 'one PACKAGES list in release.yml');
+    assert.deepEqual(lists[0], RELEASED);
+    const loops = [...yml.matchAll(/^\s*for p in (.+); do\s*$/gm)].map((m) => m[1].trim());
+    assert.equal(loops.length, 2, 'the preflight loop and the publish loop');
+    for (const loop of loops) assert.equal(loop, '$PACKAGES');
+    assert.match(yml, /npm view "@flowctl\/\$p" name/);
+  });
 });
