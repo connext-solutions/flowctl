@@ -56,7 +56,8 @@ describe('mobile run output is safe to print', () => {
     const r = await go({
       exit: 1,
       junit: junit([['login'], ['pay', 'no']]),
-      stdout: '\u001b[31mred\u001b[0m\n::error::from stdout\n##[group]x\n',
+      stdout:
+        'zw\u200dj\n\u001b[31mred\u001b[0m\n::error::from stdout\n##[group]x\n',
       stderr: '\u202eevil\n::warning::from stderr\r\n---\n',
     });
     expect(r.code).toBe(1);
@@ -64,6 +65,15 @@ describe('mobile run output is safe to print', () => {
     expect(r.out).toContain('from stdout');
     expect(forged(r.out + r.err)).toEqual([]);
     expect(r.out).not.toContain('\u202e');
+  });
+
+  it('escapes hidden characters the package keeps in a flow name', async () => {
+    const r = await go({
+      exit: 1,
+      junit: junit([['a&#8205;b', 'no'], ['pay']]),
+    });
+    expect(r.out).toContain('a\\u{200D}b');
+    expect(r.out).not.toContain('\u200d');
   });
 
   it('refuses a report with a hostile flow name without printing it raw', async () => {

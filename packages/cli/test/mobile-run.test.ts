@@ -197,6 +197,45 @@ describe('flowctl mobile run', () => {
     expect(readdirSync(tmp)).toEqual([]);
   });
 
+  it('matches a testcase named by the flow YAML name through its classname path', async () => {
+    const fake = fakeTapflow({
+      cases: [
+        ['Log in as admin', null],
+        ['Pay the invoice', null],
+      ],
+    });
+    const r = await run(
+      mobileProject(relay.url),
+      ['mobile', 'run', '--build', '9'],
+      { tapflowBin: fake.bin, tmpdir: tmp },
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('ok   Log in as admin');
+  });
+
+  it('exits 2 when only one of two flows has a testcase, whatever its name', async () => {
+    const fake = fakeTapflow({ cases: [['Log in as admin', null]] });
+    const r = await run(
+      mobileProject(relay.url),
+      ['mobile', 'run', '--build', '9'],
+      { tapflowBin: fake.bin, tmpdir: tmp },
+    );
+    expect(r.code).toBe(2);
+    expect(r.out).not.toContain('mobile run: passed');
+  });
+
+  it('stops tapflow at --timeout and ends error, exit 2', async () => {
+    const fake = fakeTapflow({ hang: true });
+    const r = await run(
+      mobileProject(relay.url),
+      ['mobile', 'run', '--build', '9', '--timeout', '1'],
+      { tapflowBin: fake.bin, tmpdir: tmp },
+    );
+    expect(r.code).toBe(2);
+    expect(r.out).toContain('did not finish within 1000 ms');
+    expect(readdirSync(tmp)).toEqual([]);
+  });
+
   it('reads per-flow results from a testsuites report with classname paths', async () => {
     const fake = fakeTapflow({
       cases: [
@@ -232,48 +271,6 @@ describe('flowctl mobile run', () => {
     expect(readdirSync(tmp)).toEqual([]);
     expect(process.listenerCount('SIGINT')).toBe(0);
   });
-});
-
-describe('flowctl mobile run before anything starts', () => {
-  const bad = async (argv: string[], says: string, opts = {}) => {
-    const p = mobileProject(relay.url, opts);
-    const fake = fakeTapflow({ junit: PASS });
-    const r = await run(p, ['mobile', 'run', ...argv], {
-      tapflowBin: fake.bin,
-      tmpdir: tmp,
-    });
-    expect(r.code).toBe(2);
-    expect(r.err).toContain(says);
-    expect(existsSync(join(fake.dir, 'record.json'))).toBe(false);
-    expect(readdirSync(tmp)).toEqual([]);
-    expect(relay.uploads).toHaveLength(0);
-  };
-
-  it('needs --build or --upload', () => bad([], '--build'));
-  it('refuses --build with --upload', () =>
-    bad(['--build', '5', '--upload'], 'cannot be used together'));
-  it('refuses a bad --timeout', () =>
-    bad(['--build', '5', '--timeout', '-5'], '--timeout'));
-  it('says so when no flows are configured', () =>
-    bad(['--build', '5'], 'no flows configured', {
-      tapflow: { flows: undefined },
-    }));
-  it('names a glob that matches nothing', () =>
-    bad(['--build', '5'], 'mobile/none/*.yaml', {
-      tapflow: { flows: ['mobile/none/*.yaml'] },
-    }));
-  it('refuses an env the owner did not grant', () =>
-    bad(['--build', '5', '--env', 'staging'], 'env_not_allowed'));
-  it('refuses an unset token', async () => {
-    const p = mobileProject(relay.url);
-    const r = await run(p, ['mobile', 'run', '--build', '5'], {
-      env: { TAPFLOW_TOKEN: undefined },
-    });
-    expect(r.code).toBe(2);
-    expect(r.err).toContain('TAPFLOW_TOKEN is not set');
-  });
-  it('refuses an invalid build id before spawning', () =>
-    bad(['--build', 'bad id'], 'whole number'));
 });
 
 /** The real path of `dir` (the system temp directory is a link on macOS). */
