@@ -1,4 +1,5 @@
 import type { TrustStore } from '@flowctl/core';
+import type { runFlows, uploadBuild } from '@flowctl/tapflow';
 
 /** What the CLI takes from its caller; the bin passes the owner's default store, a test an injected one. */
 export interface CliDeps {
@@ -18,4 +19,8 @@ export interface CliDeps {
    * `mobile run` starts instead of `tapflow` from the PATH.
    */
   tapflowBin?: string;
+  /** Test seam, never set by the real CLI: replaces `uploadBuild`, so a test can see the options it is given. */
+  uploadBuild?: typeof uploadBuild;
+  /** Test seam, never set by the real CLI: replaces `runFlows`, so a test can see the options it is given. */
+  runFlows?: typeof runFlows;
 }

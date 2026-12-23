@@ -15,7 +15,11 @@ import { HANDLERS, NO_CONFIG, write } from './handlers.js';
 import { initCmd } from './init-cmd.js';
 import { MID_ROTATION, openFor } from './open-store.js';
 import { precheck } from './precheck.js';
-import { reportError, terminalSafeLines } from './report-error.js';
+import {
+  parseErrorText,
+  reportError,
+  terminalSafeLines,
+} from './report-error.js';
 import { trustVerifyBundle } from './trust-ci.js';
 import { revokeTapflowNoConfig } from './trust-tapflow.js';
 import { assertTty } from './trust-tty.js';
@@ -47,7 +51,7 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     });
   } catch (e) {
     process.stderr.write(
-      `flowctl: ${e instanceof Error ? e.message : String(e)}\n${USAGE}\n`,
+      `flowctl: ${parseErrorText(e instanceof Error ? e.message : String(e), argv)}\n${USAGE}\n`,
     );
     return 2;
   }

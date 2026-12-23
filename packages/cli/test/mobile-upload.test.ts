@@ -28,6 +28,12 @@ describe('flowctl mobile upload', () => {
     expect(r.out).toBe('build: 4711\n');
     expect(r.err).not.toContain(TOKEN);
     expect(relay.uploads).toHaveLength(1);
+    expect(relay.uploads[0]?.method).toBe('POST');
+    expect(relay.uploads[0]?.url).toBe('/api/v1/builds');
+    expect(relay.uploads[0]?.contentType).toMatch(
+      /^multipart\/form-data; boundary=/,
+    );
+    expect(relay.uploads[0]?.body).toContain('name="file"');
     expect(relay.uploads[0]?.auth).toBe(`Bearer ${TOKEN}`);
     expect(relay.uploads[0]?.body).toContain('nightly smoke');
     expect(relay.uploads[0]?.body).toContain('In Progress');

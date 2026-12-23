@@ -25,7 +25,7 @@ const STATUSES: readonly BuildStatus[] = [
 ];
 
 /** The seconds an upload may take when `--timeout` is left out. */
-const UPLOAD_SECONDS = 600;
+export const UPLOAD_SECONDS = 600;
 
 /**
  * Checks of `mobile upload` that need no config, store or file.
@@ -34,9 +34,38 @@ const UPLOAD_SECONDS = 600;
  */
 export function checkUploadOptions(values: Values): void {
   timeoutMs(values.timeout, UPLOAD_SECONDS);
+  checkLabelStatus(values);
+}
+
+/**
+ * Checks `--label` (at most 100 characters, no control or format character) and `--status`, for every command that
+ * can upload.
+ *
+ * @throws {ConfigError} for each refusal.
+ */
+export function checkLabelStatus(values: Values): void {
   if (values.status !== undefined && !STATUSES.some((s) => s === values.status))
     throw new ConfigError(`--status must be one of ${STATUSES.join(', ')}`);
+  if (
+    values.label !== undefined &&
+    (values.label.length > 100 || /[\p{Cc}\p{Cf}]/u.test(values.label))
+  )
+    throw new ConfigError(
+      '--label must be at most 100 characters without control characters',
+    );
 }
+
+/** `fetch` that is also cancelled by `signal`, so a stop signal ends the request instead of leaving a socket open. */
+const abortableFetch =
+  (signal: AbortSignal): typeof fetch =>
+  (input, init) =>
+    fetch(input, {
+      ...init,
+      signal:
+        init?.signal === undefined || init.signal === null
+          ? signal
+          : AbortSignal.any([init.signal, signal]),
+    });
 
 /**
  * Uploads the configured build to the granted relay and returns its build id.
@@ -50,6 +79,8 @@ export function checkUploadOptions(values: Values): void {
 export async function uploadConfigured(
   target: MobileTarget,
   values: Values,
+  deps: CliDeps,
+  signal?: AbortSignal,
 ): Promise<string> {
   const { res, token } = target;
   if (res.build === undefined)
@@ -58,13 +89,16 @@ export async function uploadConfigured(
     );
   const { path } = res.build;
   const status = STATUSES.find((s) => s === values.status);
+  if (values.status !== undefined && status === undefined)
+    throw new ConfigError(`--status must be one of ${STATUSES.join(', ')}`);
+  const send = deps.uploadBuild ?? uploadBuild;
   return failClosed(token, 'upload', async () => {
     const opened = openContained(path, {
       root: res.root,
       maxBytes: MAX_BUILD_BYTES,
     });
     closeSync(opened.fd);
-    const uploaded = await uploadBuild({
+    const uploaded = await send({
       relayUrl: res.relayUrl,
       token,
       buildRoot: res.root,
@@ -72,6 +106,7 @@ export async function uploadConfigured(
       timeoutMs: timeoutMs(values.timeout, UPLOAD_SECONDS),
       ...(values.label === undefined ? {} : { label: values.label }),
       ...(status === undefined ? {} : { status }),
+      ...(signal === undefined ? {} : { fetchImpl: abortableFetch(signal) }),
     });
     return wholeBuildId(uploaded.id, 'The build id the relay returned');
   });
@@ -89,7 +124,11 @@ export async function mobileUpload(
   deps: CliDeps,
   write: (text: string) => void,
 ): Promise<number> {
-  const id = await uploadConfigured(mobileTarget(cfg, values, deps), values);
+  const id = await uploadConfigured(
+    mobileTarget(cfg, values, deps),
+    values,
+    deps,
+  );
   write(`build: ${terminalSafe(id, 200, true)}\n`);
   return 0;
 }

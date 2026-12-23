@@ -25,9 +25,11 @@ const spawnFailed = (run: RunResult): boolean =>
   !run.aborted &&
   /^Could not (run|start) /.test(run.hint ?? '');
 
-/** What the CLI says when `tapflow` could not be started; it offers no way to name another executable. */
-const NOT_FOUND =
-  'tapflow executable not found on PATH; install Tapflow (https://www.tapflow.dev) and run flowctl where `tapflow` works';
+/** The reason the package's spawn hint gives (`Could not run tapflow: <reason>. Install Tapflow ...`), without its advice. */
+const spawnReason = (hint: string): string =>
+  hint
+    .replace(/^Could not (run|start) [^:]*: /, '')
+    .replace(/\. Install Tapflow.*$/, '');
 
 /** The exit code of a verdict: 0 passed, 1 failed, 2 for an error or a cancelled run. */
 export const exitCodeOf = (verdict: TapflowSummary['verdict']): number =>
@@ -61,7 +63,10 @@ export function formatMobileRun(
     out.push(
       `  report: ${junit.suiteFailures} failure(s) stated outside any flow`,
     );
-  if (spawnFailed(run)) out.push(`note: ${NOT_FOUND}`);
+  if (spawnFailed(run))
+    out.push(
+      `note: tapflow could not be started: ${safe(spawnReason(run.hint ?? ''))}`,
+    );
   else if (summary.hint !== undefined) out.push(`note: ${safe(summary.hint)}`);
   if (summary.verdict !== 'passed')
     out.push(

@@ -192,7 +192,7 @@ describe('flowctl mobile run', () => {
     );
     expect(r.code).toBe(2);
     expect(r.out).toContain('mobile run: error');
-    expect(r.out).toContain('tapflow executable not found on PATH');
+    expect(r.out).toContain('tapflow could not be started');
     expect(r.out).not.toContain('binary path');
     expect(readdirSync(tmp)).toEqual([]);
   });

@@ -21,6 +21,27 @@ export const terminalSafeLines = (text: string): string =>
     )
     .join('\n');
 
+/** The longest part of an option the CLI echoes in a parse error. */
+const MAX_OPTION_SHOWN = 16;
+
+/**
+ * The message of an argument parse error, safe to print: every long option-like argument (a mistyped
+ * `--$TAPFLOW_TOKEN` expands to the secret) is cut to a short prefix wherever the message repeats it, and the text goes
+ * through {@link terminalSafeLines} and is bounded.
+ */
+export function parseErrorText(message: string, argv: string[]): string {
+  let text = message;
+  const names = argv
+    .filter((a) => a.startsWith('-'))
+    .flatMap((a) => (a.includes('=') ? [a, a.slice(0, a.indexOf('='))] : [a]))
+    .filter((a) => a.length > MAX_OPTION_SHOWN)
+    .sort((a, b) => b.length - a.length);
+  for (const a of names)
+    text = text.replaceAll(a, `${a.slice(0, MAX_OPTION_SHOWN)}…`);
+  const safe = terminalSafeLines(text);
+  return safe.length > 300 ? `${safe.slice(0, 300)}…` : safe;
+}
+
 /**
  * Prints an error to stderr and returns its exit code: 2 or 3 for the errors flowctl raises on purpose, and 2
  * (infrastructure) with `internal error:` and a bounded description for anything else.

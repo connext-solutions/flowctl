@@ -17,6 +17,7 @@ import {
 import { reopenStore, testOwnerKey, testStore } from '@flowctl/core-testing';
 import { vi } from 'vitest';
 import { stringify } from 'yaml';
+import type { CliDeps } from '../src/deps.js';
 import { runCli } from '../src/main.js';
 
 export const TOKEN = 'tflw_pat_Zk3Qp9Wm7Xc2Vb5N8';
@@ -24,22 +25,39 @@ export const TOKEN = 'tflw_pat_Zk3Qp9Wm7Xc2Vb5N8';
 /** A fake Tapflow relay: records each upload and answers like `POST /api/v1/builds`. */
 export interface Relay {
   url: string;
-  uploads: { auth: string | undefined; body: string }[];
+  uploads: {
+    auth: string | undefined;
+    body: string;
+    method: string | undefined;
+    url: string | undefined;
+    contentType: string | undefined;
+  }[];
+  /** Requests started, answered or not. */
+  hits: { count: number; closed: number };
   close: () => Promise<void>;
 }
 
 export async function startRelay(
-  reply: { status: number; body: string } = {
+  reply: { status: number; body: string; hang?: boolean } = {
     status: 201,
     body: '{"id":"4711"}',
   },
 ): Promise<Relay> {
   const uploads: Relay['uploads'] = [];
+  const hits = { count: 0, closed: 0 };
   const server: Server = createServer((req, res) => {
+    hits.count += 1;
+    req.socket.on('close', () => {
+      hits.closed += 1;
+    });
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => chunks.push(c));
     req.on('end', () => {
+      if (reply.hang === true) return;
       uploads.push({
+        method: req.method,
+        url: req.url,
+        contentType: req.headers['content-type'],
         auth: req.headers.authorization,
         body: Buffer.concat(chunks).toString('latin1'),
       });
@@ -54,6 +72,7 @@ export async function startRelay(
   return {
     url: `http://127.0.0.1:${port}`,
     uploads,
+    hits,
     close: () =>
       new Promise<void>((ok) => {
         server.close(() => ok());
@@ -71,6 +90,8 @@ export interface FakeMode {
   stdout?: string;
   stderr?: string;
   hang?: boolean;
+  /** Leaves a read-only folder with a file in the report directory, so removing it fails. */
+  lock?: boolean;
 }
 
 /** Writes an executable `tapflow` stand-in that records its argv, cwd and environment in `record.json`. */
@@ -84,7 +105,7 @@ export function fakeTapflow(mode: FakeMode): { bin: string; dir: string } {
 const fs = require('node:fs');
 const mode = JSON.parse(fs.readFileSync(__dirname + '/mode.json', 'utf8'));
 const arg = (n) => { const a = process.argv.find((x) => x.startsWith('--' + n + '=')); return a && a.slice(n.length + 3); };
-fs.writeFileSync(__dirname + '/record.json', JSON.stringify({ argv: process.argv.slice(2), token: process.env.TAPFLOW_TOKEN ?? null, env: Object.keys(process.env), cwd: process.cwd() }));
+fs.writeFileSync(__dirname + '/record.json', JSON.stringify({ argv: process.argv.slice(2), token: process.env.TAPFLOW_TOKEN ?? null, env: Object.keys(process.env), cwd: process.cwd(), path: process.env.PATH ?? null }));
 const junit = arg('junit');
 const flows = process.argv.slice(2).filter((x) => /\\.ya?ml$/.test(x));
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -93,6 +114,7 @@ else if (mode.junit !== undefined && junit) fs.writeFileSync(junit, mode.junit);
 const art = arg('artifacts');
 if (art) { fs.mkdirSync(art, { recursive: true }); fs.writeFileSync(art + '/shot.png', 'x'); }
 if (mode.stdout) process.stdout.write(mode.stdout.replaceAll('$TOKEN', process.env.TAPFLOW_TOKEN ?? ''));
+if (mode.lock && art) { fs.mkdirSync(art + '/locked'); fs.writeFileSync(art + '/locked/f', 'x'); fs.chmodSync(art + '/locked', 0o555); }
 if (mode.stderr) process.stderr.write(mode.stderr);
 if (mode.hang) { process.on('SIGTERM', () => process.exit(143)); setInterval(() => {}, 1000); }
 else process.exit(mode.exit ?? 0);
@@ -107,6 +129,7 @@ interface ChildRecord {
   token: string | null;
   env: string[];
   cwd: string;
+  path: string | null;
 }
 
 /** What the fake `tapflow` saw: its argv, the token variable, the names of its environment and its directory. */
@@ -188,6 +211,7 @@ export async function run(
     env?: Record<string, string | undefined>;
     tapflowBin?: string;
     tmpdir?: string;
+    seams?: Partial<CliDeps>;
   } = {},
 ): Promise<{ code: number; out: string; err: string }> {
   const out: string[] = [];
@@ -207,6 +231,7 @@ export async function run(
       openStore: () => p.store,
       env: { PATH: process.env.PATH, TAPFLOW_TOKEN: TOKEN, ...deps.env },
       ...(deps.tapflowBin === undefined ? {} : { tapflowBin: deps.tapflowBin }),
+      ...deps.seams,
     });
     return { code, out: out.join(''), err: err.join('') };
   } finally {

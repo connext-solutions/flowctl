@@ -44,7 +44,38 @@ const CHECKS: Partial<Record<Runnable, (args: string[], v: Values) => void>> = {
     checkDestructiveOptions(args, destructiveOptions(v)),
 };
 
+/** The options only the `mobile` commands know, and which of them each accepts. */
+const MOBILE_ONLY = [
+  'label',
+  'status',
+  'timeout',
+  'build',
+  'upload',
+  'artifacts',
+  'no-record',
+] as const;
+const MOBILE_ACCEPTS: Partial<Record<Runnable, readonly string[]>> = {
+  'mobile upload': ['label', 'status', 'timeout'],
+  'mobile run': MOBILE_ONLY,
+};
+
+/**
+ * An option of another command is a usage error (exit 2), not silently ignored: the mobile-only options on any other
+ * command, and the run-only ones on `mobile upload`.
+ *
+ * @throws {ConfigError} naming the option.
+ */
+function checkForeignOptions(name: Runnable, v: Values): void {
+  const accepted = MOBILE_ACCEPTS[name] ?? [];
+  for (const option of MOBILE_ONLY) {
+    const given = v[option] !== undefined && v[option] !== false;
+    if (given && !accepted.includes(option))
+      throw new ConfigError(`--${option} is not an option of ${name}`);
+  }
+}
+
 /** Runs the pure checks of `name`, if it has any; call it before the terminal and the store are touched. */
 export function precheck(name: Runnable, args: string[], v: Values): void {
+  checkForeignOptions(name, v);
   CHECKS[name]?.(args, v);
 }
