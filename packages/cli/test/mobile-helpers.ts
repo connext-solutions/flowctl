@@ -3,11 +3,12 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   addTapflow,
   loadConfig,
@@ -15,7 +16,7 @@ import {
   type TrustStore,
 } from '@flowctl/core';
 import { reopenStore, testOwnerKey, testStore } from '@flowctl/core-testing';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { stringify } from 'yaml';
 import type { CliDeps } from '../src/deps.js';
 import { runCli } from '../src/main.js';
@@ -96,9 +97,37 @@ export interface FakeMode {
   lock?: boolean;
 }
 
-/** Writes an executable `tapflow` stand-in that records its argv, cwd and environment in `record.json`. */
+const fakeDirs: string[] = [];
+const projectDirs: string[] = [];
+
+/** Kills the process group and the process the fake in `dir` recorded, then removes `dir`; touches nothing else. */
+function reapFake(dir: string): void {
+  try {
+    const { pid } = JSON.parse(readFileSync(join(dir, 'record.json'), 'utf8'));
+    for (const target of [-pid, pid])
+      try {
+        process.kill(target, 'SIGKILL');
+      } catch {
+        continue;
+      }
+  } catch {
+    rmSync(dir, { recursive: true, force: true });
+    return;
+  }
+  rmSync(dir, { recursive: true, force: true });
+}
+
+afterEach(() => {
+  for (const dir of fakeDirs.splice(0)) reapFake(dir);
+  for (const dir of projectDirs.splice(0))
+    rmSync(dir, { recursive: true, force: true });
+});
+
+/**
+ * Writes an executable `tapflow` stand-in that records its argv, cwd and environment in `record.json`. */
 export function fakeTapflow(mode: FakeMode): { bin: string; dir: string } {
   const dir = mkdtempSync(join(tmpdir(), 'flowctl-faketf-'));
+  fakeDirs.push(dir);
   writeFileSync(join(dir, 'mode.json'), JSON.stringify(mode));
   const bin = join(dir, 'tapflow');
   writeFileSync(
@@ -118,6 +147,7 @@ if (art) { fs.mkdirSync(art, { recursive: true }); fs.writeFileSync(art + '/shot
 if (mode.stdout) process.stdout.write(mode.stdout.replaceAll('$TOKEN', process.env.TAPFLOW_TOKEN ?? ''));
 if (mode.lock && art) { fs.mkdirSync(art + '/locked'); fs.writeFileSync(art + '/locked/f', 'x'); fs.chmodSync(art + '/locked', 0o555); }
 if (mode.stderr) process.stderr.write(mode.stderr);
+const ppid = process.ppid; setInterval(() => { if (process.ppid !== ppid) process.exit(0); }, 500).unref(); setTimeout(() => process.exit(0), 120000).unref();
 if (mode.hang) { process.on('SIGTERM', () => { if (!mode.ignoreTerm) process.exit(143); }); setInterval(() => {}, 1000); }
 else process.exit(mode.exit ?? 0);
 `,
@@ -203,6 +233,7 @@ export function mobileProject(
     addTapflow(store, testOwnerKey(), add, planTapflow(store, add).after);
     store = reopenStore(store);
   }
+  projectDirs.push(root, dirname(store.dir));
   return { root, file, store };
 }
 

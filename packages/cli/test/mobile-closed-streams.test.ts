@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import {
   closeSync,
   existsSync,
@@ -37,12 +37,23 @@ runCli(job.argv, { openStore: () => TrustStore.open(job.store), env: job.env }).
 
 let relay: Relay;
 let tmp: string;
+const children: ChildProcess[] = [];
+
+/**
+ * Builds first, so the driver runs the current source. No other vitest file reads a package dist folder (they use the
+ * source aliases of `vitest.config.ts`), so this incremental `tsc -b` cannot race one; the compiler output is part
+ * of the failure when it does not build.
+ */
 beforeAll(() => {
-  execFileSync('npx', ['tsc', '-b'], {
+  const built = spawnSync('npx', ['tsc', '-b'], {
     cwd: ROOT,
-    stdio: 'ignore',
+    encoding: 'utf8',
     timeout: 180_000,
   });
+  if (built.status !== 0)
+    throw new Error(
+      `tsc -b failed (${built.status ?? built.signal}):\n${built.stdout}${built.stderr}`,
+    );
 }, 200_000);
 beforeEach(async () => {
   relay = await startRelay();
@@ -50,6 +61,8 @@ beforeEach(async () => {
   writeFileSync(join(tmp, 'driver.mjs'), DRIVER);
 });
 afterEach(async () => {
+  for (const c of children.splice(0))
+    if (c.exitCode === null && c.signalCode === null) c.kill('SIGKILL');
   await relay.close();
   rmSync(tmp, { recursive: true, force: true });
 });
@@ -102,6 +115,7 @@ function launch(
       }),
     },
   });
+  children.push(child);
   if (sinks.out === 'closed') child.stdout?.destroy();
   if (sinks.err === 'closed') child.stderr?.destroy();
   for (const fd of fds) closeSync(fd);

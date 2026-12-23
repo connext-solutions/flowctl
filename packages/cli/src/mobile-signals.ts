@@ -51,7 +51,7 @@ const NOTICE: Record<Phase, string> = {
 };
 
 /**
- * Listens for the {@link STOP_SIGNALS} until `dispose`. The first one aborts `signal` and prints one best-effort line;
+ * Listens for the {@link STOP_SIGNALS} until `dispose`; a signal this platform cannot listen to is skipped, never an error. The first one aborts `signal` and prints one best-effort line;
  * every later one is ignored on purpose, so a second Ctrl-C cannot kill flowctl while the detached `tapflow` child
  * still holds the token and the report directory has not been removed. The handlers stay until the caller has cleaned
  * up. A no-op `error` listener sits on stdout and stderr for the same time and one turn of the event loop longer
@@ -69,14 +69,21 @@ export function stopOnSignals(): StopSignals {
   };
   process.stdout.on('error', quiet);
   process.stderr.on('error', quiet);
-  for (const s of STOP_SIGNALS) process.on(s, onSignal);
+  const registered: (typeof STOP_SIGNALS)[number][] = [];
+  for (const s of STOP_SIGNALS)
+    try {
+      process.on(s, onSignal);
+      registered.push(s);
+    } catch {
+      continue;
+    }
   return {
     signal: control.signal,
     phase: (next) => {
       phase = next;
     },
     dispose: () => {
-      for (const s of STOP_SIGNALS) process.off(s, onSignal);
+      for (const s of registered) process.off(s, onSignal);
       setImmediate(() => {
         process.stdout.off('error', quiet);
         process.stderr.off('error', quiet);

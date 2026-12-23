@@ -2,8 +2,8 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runFlows } from '@flowctl/tapflow';
-import { STOP_SIGNALS } from '../src/mobile-signals.js';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { STOP_SIGNALS, stopOnSignals } from '../src/mobile-signals.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fakeTapflow,
   junit,
@@ -40,6 +40,34 @@ async function until(ok: () => boolean): Promise<void> {
   for (let i = 0; i < 200 && !ok(); i++) await sleep(25);
   expect(ok()).toBe(true);
 }
+
+describe('registering the stop signals', () => {
+  it('skips a signal that cannot be listened to, never throws, and removes only what it added', () => {
+    const real = process.on.bind(process);
+    const spy = vi.spyOn(process, 'on').mockImplementation(((
+      event: string,
+      listener: (...a: unknown[]) => void,
+    ) => {
+      if (event === 'SIGALRM') throw new Error('unsupported signal');
+      return real(event, listener);
+    }) as typeof process.on);
+    const before = SIGNALS.map((s) => process.listenerCount(s));
+    let stop: ReturnType<typeof stopOnSignals> | undefined;
+    expect(() => {
+      stop = stopOnSignals();
+    }).not.toThrow();
+    spy.mockRestore();
+    const during = SIGNALS.map((s) => process.listenerCount(s));
+    expect(during[SIGNALS.indexOf('SIGALRM')]).toBe(
+      before[SIGNALS.indexOf('SIGALRM')],
+    );
+    expect(during[SIGNALS.indexOf('SIGHUP')]).toBe(
+      (before[SIGNALS.indexOf('SIGHUP')] ?? 0) + 1,
+    );
+    stop?.dispose();
+    expect(SIGNALS.map((s) => process.listenerCount(s))).toEqual(before);
+  });
+});
 
 describe('mobile run signal handling', () => {
   it('listens to exactly the eight stop signals', () => {

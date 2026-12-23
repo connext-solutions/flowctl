@@ -67,6 +67,18 @@ describe('an argument parse error is safe to print', () => {
     },
   );
 
+  it('suggests at distance 2', async () => {
+    expect((await cli(['mobile', 'run', '--artifac'])).text).toContain(
+      'Did you mean --artifacts?',
+    );
+  });
+
+  it('suggests nothing at distance 3', async () => {
+    expect((await cli(['mobile', 'run', '--artifa'])).text).not.toContain(
+      'Did you mean',
+    );
+  });
+
   it('suggests nothing for a far or very long name', async () => {
     expect((await cli(['mobile', 'run', '--zzzzzz'])).text).not.toContain(
       'Did you mean',
@@ -107,7 +119,7 @@ describe('an unknown trust word and --trace are not echoed', () => {
     expect(text).not.toContain('\u001b');
   });
 
-  it('shows a known trust word and a hook hint that can be pasted as it is', async () => {
+  it('shows a known trust word, and a hook hint that is a placeholder to fill in, not a command to paste', async () => {
     const { text } = await cli(['trust', 'link']);
     expect(text).toContain('"trust link" is not available yet');
     const hook = await cli(['trust', 'leave-approve']);
