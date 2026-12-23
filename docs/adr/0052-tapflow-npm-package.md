@@ -54,5 +54,14 @@ apply to all four packages.
 - Easier: a release cannot start publishing while a package is missing from npm, and the message says what to do.
 - Harder: each new published package needs the one-time manual setup above before its first release; the preflight
   turns a forgotten setup into an early, clear failure instead of a late one.
+- The preflight checks existence only. It does not check the trusted-publisher setting, because npm offers no
+  read-only check for it. A missing or wrong publisher fails at the publish step, after `core` (and any package
+  before the failing one) is already published. Recovery: fix the setting on npmjs.com and re-run the failed jobs of
+  the same tag; the loop skips every version already on npm, so this is safe.
+- The GitHub Release job runs before the `npm` job. When the preflight fails, the GitHub Release already exists, and a
+  re-run of the failed jobs does not redo it.
+- For the manual first publish, use the npm tarball set: `release/npm/` of the Release run (artifact `npm-tarballs`,
+  kept for 7 days), or build it locally with `node scripts/pack-release.mjs --version <version> --out <dir>` and use
+  `<dir>/npm/flowctl-<name>-<version>.tgz`. The GitHub Release tarballs depend on each other by URL and are not for npm.
 - A `PACKAGES` change must change `RELEASED` too, or the release test fails.
 - Revisit when: npm allows trusted publishing for a package that does not exist yet, or a package is split or merged.

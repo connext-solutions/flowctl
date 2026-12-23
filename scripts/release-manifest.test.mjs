@@ -65,5 +65,12 @@ describe('releaseManifest', () => {
     assert.equal(loops.length, 2, 'the preflight loop and the publish loop');
     for (const loop of loops) assert.equal(loop, '$PACKAGES');
     assert.match(yml, /npm view "@flowctl\/\$p" name/);
+    const steps = yml.slice(yml.indexOf('npm:\n    name: Publish to npm')).split(/\n      - /);
+    const preflight = steps.findIndex((t) => t.includes('npm view "@flowctl/$p" name'));
+    const publish = steps.findIndex((t) => t.includes('npm@${NPM_VERSION}'));
+    assert.ok(preflight > 0 && publish > preflight, 'the preflight step comes before the publish step');
+    assert.ok(steps[preflight].includes('missing=1'), 'the preflight records a missing package');
+    assert.ok(steps[preflight].includes('exit "$missing"'), 'the preflight exits with that record');
+    assert.ok(!steps[preflight].includes('|| true'), 'the preflight never ignores a failure');
   });
 });
