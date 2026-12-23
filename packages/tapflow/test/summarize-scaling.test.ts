@@ -21,11 +21,11 @@ const wrap = (inner: string): string => `<testsuite>${inner}</testsuite>`;
 
 /**
  * Wall-clock bounds alone are flaky on a loaded machine (a 500 ms bound failed at 0.9 s), so the scaling is checked
- * as well: at twice the input the best of nine runs must take under 3.2 times the best at the base input. A linear
- * summary gives about 2, a quadratic regression about 4 or more. The base and the double input run alternately, so a
- * load spike hits both sides, and the minimum of several runs removes scheduler noise (a ratio of 3.26 was seen when
- * the base and the double input were timed in separate blocks on a machine under load 60). The report cap (512 KB)
- * bounds how far the input can grow, so the base is half of it.
+ * as well, at four times the input: the best of nine runs at the large input must take under 8 times the best at the
+ * small one. A linear summary gives about 4 and a quadratic regression about 16, so the bound sits far from both. A
+ * 2x step with a 3.2 bound failed twice under load (ratios 3.26 and 3.33), because 2 and 4 are too close for noise.
+ * The two inputs run alternately, so a load spike hits both sides, and the minimum of several runs removes scheduler
+ * noise. The report cap (512 KB) bounds how far the input can grow, so the large input is close to it.
  */
 describe('summarize scales linearly with the report', () => {
   const ratio = (small: () => void, large: () => void): number => {
@@ -45,7 +45,7 @@ describe('summarize scales linearly with the report', () => {
 
   it('with 256 expected entries', () => {
     const expectedFlows = Array.from({ length: 256 }, () => 'a');
-    const small = cases(12_000);
+    const small = cases(6_000);
     const large = cases(24_000);
     summarize(run(), cases(2_000), { expectedFlows });
     expect(
@@ -53,7 +53,7 @@ describe('summarize scales linearly with the report', () => {
         () => summarize(run(), small, { expectedFlows }),
         () => summarize(run(), large, { expectedFlows }),
       ),
-    ).toBeLessThan(3.2);
+    ).toBeLessThan(8);
   });
 
   it('with five secrets', () => {
@@ -67,7 +67,7 @@ describe('summarize scales linearly with the report', () => {
         out += `<testcase name="flow_${i}"/>`;
       return wrap(out);
     };
-    const small = body(240_000);
+    const small = body(120_000);
     const large = body(480_000);
     summarize(run(), body(50_000), { secrets });
     expect(
@@ -75,6 +75,6 @@ describe('summarize scales linearly with the report', () => {
         () => summarize(run(), small, { secrets }),
         () => summarize(run(), large, { secrets }),
       ),
-    ).toBeLessThan(3.2);
+    ).toBeLessThan(8);
   });
 });
