@@ -11,6 +11,8 @@ flowctl cleanup <run id> [--json] [--config <path>]
 flowctl observe [--env <env>] [--profile <profile>] [--start <path>] [--json] [--out <file.json>] [--require-complete] [--config <path>]
 flowctl reconcile <run id> [--code <dir>] [--appmap <file>] [--spec <dir>] [--json] [--config <path>]
 flowctl reconcile --gaps [--code <dir>] [--appmap <file>] [--spec <dir>] [--out <dir>] [--json] [--config <path>]
+flowctl mobile upload [--env <env>] [--label <text>] [--status <status>] [--timeout <seconds>] [--config <path>]
+flowctl mobile run [--env <env>] (--build <id> | --upload) [--timeout <seconds>] [--artifacts] [--no-record] [--config <path>]
 flowctl trust init [--replace] [--anchor-dir <abs dir>] [--config <path>]
 flowctl trust hook <name...> [--hook-env NAME] [--pin NAME=VALUE] [--config <path>]
 flowctl trust add env <env> [--config <path>]
@@ -34,6 +36,7 @@ exits `3` with `trust_missing` before touching any file. The list lives in `COMM
 | `0` | every run passed, or usage was requested with `--help` / `-h` as the first argument |
 | `1` | a run failed or a flow is flaky; for `observe`, a free check failed; never for `reconcile` |
 | `2` | for `observe --require-complete`, a pass on a truncated map; an infrastructure error (config, app unreachable, expired profile, System 1 unreachable, hooks without consent, a `ledger_*` error), a run that left records it created on a shared env (`cleanup_incomplete`), or a usage error |
+| `2` (mobile) | `mobile run`: Tapflow errored, no pass could be proven, the run timed out or was cancelled by SIGINT/SIGTERM; `mobile upload`: any failure. `mobile run` exits `1` only when a flow failed |
 | `3` | a trust refusal: no store or project not registered (`trust_missing`), no terminal, tampered store, wrong passphrase, refused env name or class |
 
 `--trace full` adds DOM snapshots to the traces (not safe to share, ADR 0030). `--video` records a demo video per
@@ -113,3 +116,9 @@ Register the command in `COMMANDS` (core `trust/commands.ts`) with its `guarded`
 count and handler in `src/main.ts`, a row in `test/guard.test.ts` (it does not compile without one) and a case in
 `test/cli.browser.test.ts`, which runs commands through the `cli()` helper with a test store. Business logic
 belongs in core, not here.
+
+`flowctl mobile upload` and `flowctl mobile run` (early, ADR 0051) are guarded and non-interactive. They read the
+trust-narrowed `tapflow` block, take the token only from the variable the owner granted (`CliDeps.env`, filled once
+by `main`), and call `@flowctl/tapflow`. `mobile run` uses a fresh temp report directory (kept with `--artifacts`),
+aborts the run on SIGINT or SIGTERM, and passes every string it prints through the package's masking and the CLI's
+terminal-safe escaping. See [docs/guide.md](../../docs/guide.md#running-mobile-flows).

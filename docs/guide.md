@@ -77,7 +77,7 @@ Every run also has a wall-clock budget, `target.budgets.wallClockMs` (10 minutes
 
 ### Tapflow mobile target (experimental)
 
-An optional `tapflow` block configures a [Tapflow](https://www.tapflow.dev) relay for mobile flows (ADR 0051). The config and the trust grant exist now; the command that runs flows through the relay comes in a later change. The owner allows a grant once on this machine: one env, one relay and one token variable together. The repo can only choose among the grants:
+An optional `tapflow` block configures a [Tapflow](https://www.tapflow.dev) relay for mobile flows (ADR 0051). `flowctl mobile upload` and `flowctl mobile run` use it (see "Running mobile flows" below). The owner allows a grant once on this machine: one env, one relay and one token variable together. The repo can only choose among the grants:
 
 ```yaml
 tapflow:
@@ -96,7 +96,27 @@ npx flowctl trust add tapflow staging http://192.168.1.20:4000 TAPFLOW_TOKEN
 
 Without the second grant, `staging` is dropped from `allowedEnvs` with a warning.
 
-Plain `http` and `ws` work only for `localhost` and IPv4 literals on a private network (`mac.local` is not one; use `https` or `wss`). The variable must not be one System 1 or a profile uses. A variable may be granted to several relays; the repo picks one. `flows` entries (at most 3 `*` per name) end in `.yaml` or `.yml`; `*` and a whole-segment `**` (`flows/**/*.yaml`) work, and no part may start with a dot except a first part of exactly `.tapflow` or `.maestro`. The token variable must start with `TAPFLOW_` (for example `TAPFLOW_TOKEN`); any other name, such as `GITHUB_TOKEN`, is refused. A revoked grant stays in a CI bundle exported earlier until that bundle expires. A glob that matches no file is an error, `?` is not supported, a block without `flows` makes the CLI report "no flows configured", and a name that starts with `-` is skipped. The relay may not share an origin with an env even through an alias (`localhost`, `*.localhost`, `127.0.0.1` and `[::1]` count as one host; a DNS name that merely resolves to loopback is not recognised). An env needs class `local` or `shared` before it can be granted (`trust add tapflow staging ...` fails for another class), the relay may not share an origin with any env, and IPv6 ULA (`fc00::/7`) LAN addresses are not supported; use an IPv4 address or `https`. The verdict will be Tapflow's exit code and JUnit file, never a model. `tapflow flow run` is experimental upstream.
+Plain `http` and `ws` work only for `localhost` and IPv4 literals on a private network (`mac.local` is not one; use `https` or `wss`). The variable must not be one System 1 or a profile uses. A variable may be granted to several relays; the repo picks one. `flows` entries (at most 3 `*` per name) end in `.yaml` or `.yml`; `*` and a whole-segment `**` (`flows/**/*.yaml`) work, and no part may start with a dot except a first part of exactly `.tapflow` or `.maestro`. The token variable must start with `TAPFLOW_` (for example `TAPFLOW_TOKEN`); any other name, such as `GITHUB_TOKEN`, is refused. A revoked grant stays in a CI bundle exported earlier until that bundle expires. A glob that matches no file is an error, `?` is not supported, a block without `flows` makes the CLI report "no flows configured", and a name that starts with `-` is skipped. The relay may not share an origin with an env even through an alias (`localhost`, `*.localhost`, `127.0.0.1` and `[::1]` count as one host; a DNS name that merely resolves to loopback is not recognised). An env needs class `local` or `shared` before it can be granted (`trust add tapflow staging ...` fails for another class), the relay may not share an origin with any env, and IPv6 ULA (`fc00::/7`) LAN addresses are not supported; use an IPv4 address or `https`. The verdict is Tapflow's exit code and JUnit file, never a model. `tapflow flow run` is experimental upstream.
+
+#### Running mobile flows
+
+You need a Tapflow relay and a macOS agent of your own; flowctl does not install or start them, and it needs the `tapflow` command on your `PATH` for `mobile run`. This feature is unreleased, and no mobile demo has been recorded against a real Tapflow relay.
+
+```bash
+export TAPFLOW_TOKEN=...                       # the variable your grant names; the config never holds the token
+flowctl mobile upload --env local              # prints: build: 4711
+flowctl mobile run --env local --build 4711    # or: flowctl mobile run --upload
+```
+
+- `mobile upload [--env] [--label <text>] [--status Backlog|"In Progress"|Done|Rejected] [--timeout <seconds>]` uploads `tapflow.build` and prints one line, `build: <id>`, on stdout.
+- `mobile run [--env] (--build <id> | --upload) [--timeout <seconds>] [--artifacts] [--no-record]` runs every file that `tapflow.flows` matches. Give exactly one of `--build` and `--upload`. The id must be the whole number the relay assigned, because `tapflow flow run --build` takes only that. `--timeout` is whole seconds from 1 to 86400 (defaults: 600 for upload, 1800 for run).
+- The relay, the device and the name of the token variable come only from the trust-narrowed config; no flag or environment variable can change them. The env must be classed `local` or `shared` and granted. The token is read only from the variable the grant names and is never printed, put in argv, or written to a file; Tapflow gets it as `TAPFLOW_TOKEN`, with a short allowlist of other variables (`PATH`, `HOME`, `LANG`, ...).
+- The verdict is Tapflow's exit code plus its JUnit report. It passes only when Tapflow exits 0, the report is readable, and every flow file has its own passed testcase; a missing or empty report, a skipped-only report or a flow that never ran is an `error`, never a pass.
+- Exit codes: `0` passed, `1` failed, `2` error (config, trust refusal of the env, missing or unusable token, Tapflow not found, timeout, unreadable report) or cancelled. A trust-store refusal before the command starts is `3`, as for every guarded command.
+- Ctrl-C (SIGINT) or SIGTERM stops Tapflow, waits for it, prints the `cancelled` summary and exits `2`. A second signal ends flowctl at once.
+- Each run gets a fresh private directory under the system temp directory. It holds the JUnit report and Tapflow's failure screenshots (`artifacts/`), and is removed when the run ends. With `--artifacts` it is kept and its path is printed as `artifacts: <path>`. Nothing is written into your repository. `--no-record` tells Tapflow not to record video.
+- Everything printed from the report or Tapflow's output has the token masked and control characters escaped; output tails appear only when the run did not pass.
+- Limits: Tapflow's flow YAML is Tapflow's own format and flowctl never reads it. `tapflow flow run` is experimental upstream, so its flags and report shape can change. Windows is not supported.
 
 ## The trust store
 

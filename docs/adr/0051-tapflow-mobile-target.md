@@ -25,8 +25,11 @@ Facts that shape the design:
 
 ## Decision
 
-Decisions 1 to 6 are implemented in `core` and the CLI by the first slice (this change). Decisions 7 to 10 bind the
-runner package and are not implemented here. The status stays `proposed` until the runner lands. The store section was
+Decisions 1 to 6 are implemented in `core` and the CLI. Decisions 7 to 10 are implemented in the `@flowctl/tapflow`
+package and wired in the CLI by `flowctl mobile upload` and `flowctl mobile run`. The status stays `proposed`: the owner
+decides when it becomes `active`. Not yet verified: nothing has run against a real Tapflow relay or binary, so the
+report shape (testcase names, `classname`), the exit codes and the build id format rest on Tapflow's source and
+documentation, and `tapflow flow run` is experimental upstream. The store section was
 never released in an earlier shape, so no migration exists and an older pre-release shape is not supported.
 
 1. **Config.** An optional `tapflow` block in `flowctl.config.yaml`, strict like `system1`. Every string is length-capped
@@ -112,14 +115,14 @@ never released in an earlier shape, so no migration exists and an older pre-rele
    second way to say the same thing. Revisit if scope grows beyond page origins.
 Core ships the helpers for decisions 7 to 10: `tokenEnvState`, `readTokenEnv`, `openContained` and `matchFlows`. The
 CLI uses them for what it reads itself (the token, the build file, the flow list); the Tapflow package re-confines every
-path it is given and does not rely on them. None of them is called by code yet.
+path it is given and does not rely on them. The CLI calls all four: `mobile upload` uses `openContained` and `tokenEnvState`; `mobile run` uses `matchFlows` and `tokenEnvState`.
 
-7. **Verdict (runner).** The status comes from the exit code and the JUnit file and from nothing else. Exit `0` with a
+7. **Verdict (runner; implemented in `mobile run`, which expects one passed testcase per flow file).** The status comes from the exit code and the JUnit file and from nothing else. Exit `0` with a
    readable JUnit that holds at least one testcase and no failure or error element is `passed`. Exit `0` with a
    failure or error element is `failed`. Exit `0` with an unreadable JUnit, or with zero testcases, is `error`: a run
    that proved nothing is never a pass. Exit `1` is a product failure, `failed`. Exit `2`, and any other exit, is
    `error`. Output text and screenshots are evidence and are never parsed for a verdict. No model is asked.
-8. **Process rules (runner).** Start `tapflow` with `spawn` and an argv array, never a shell. Do not use `--`: Tapflow's
+8. **Process rules (runner; implemented: the token comes from `CliDeps.env`, which only `main` fills, and the child gets `childEnv` of it).** Start `tapflow` with `spawn` and an argv array, never a shell. Do not use `--`: Tapflow's
    CLI parser (`cac`) does not treat arguments after `--` as positional. Build the child's environment from an
    allowlist the caller writes, never from a copy of `process.env`. Read the token only where it is used, with
    `readTokenEnv(name, process.env)` from core, or `tokenEnvState` to tell an unset variable from an unusable one (it returns a reason such as `too short` or
@@ -128,7 +131,7 @@ path it is given and does not rely on them. None of them is called by code yet.
    control character, so a CR or LF cannot reach a header or handshake); never put it in argv, a log, a result or
    evidence, and redact it from the child's stdout, stderr and the JUnit file before they are stored. Use only the
    canonical `relayUrl` that `resolveTapflow` returns.
-9. **File rules (runner).** The schema's checks are necessary but not sufficient.
+9. **File rules (runner; implemented: `openContained` validates the build, `matchFlows` expands the flows, and `reportDir` is a `mkdtemp` directory under the real system temp directory).** The schema's checks are necessary but not sufficient.
    - `build.path` is the real path of the file if it exists, otherwise a lexically contained path under the real config
      directory. `resolveTapflow` refuses a link that leaves the directory or reaches a dot-leading segment. The CLI
      then opens the file with `openContained` (core): `O_NOFOLLOW` (refused where the system has none),
@@ -148,7 +151,7 @@ path it is given and does not rely on them. None of them is called by code yet.
      `.maestro`. `reportDir` is a fresh empty directory per run that the CLI creates with `mkdtemp`. The matcher uses no regular
      expression built from config text (`*` is a linear two-pointer match). It returns absolute real paths, so no
      argv element starts with `-`; the runner still refuses any argv element that does.
-10. **Network rules (runner).** Any `fetch` or HTTP call to the relay uses `redirect: 'error'` and never follows a
+10. **Network rules (runner; implemented in the package and used as is).** Any `fetch` or HTTP call to the relay uses `redirect: 'error'` and never follows a
     redirect to another origin. A relay given by hostname depends on TLS (`https` or `wss`); `redirect: 'error'` does
     not cover DNS rebinding, so a plain `http` relay is limited to private literals by decision 3.
 

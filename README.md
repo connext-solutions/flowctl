@@ -190,6 +190,16 @@ The full rules are in the [guide](docs/guide.md#safety-rules).
 | **Profile** | A user you test as, with a saved login |
 | **Trust store** | This machine's record of what flowctl may do, set up with `flowctl trust init` |
 
+## Test a mobile app with Tapflow (experimental, unreleased)
+
+flowctl can run mobile flows through [Tapflow](https://www.tapflow.dev). You need your own Tapflow relay and macOS agent; flowctl does not install them. This feature is unreleased and has not been recorded against a real relay yet.
+
+1. Add a `tapflow` block to `flowctl.config.yaml` (relay, `tokenEnv: TAPFLOW_TOKEN`, device, build path, flow globs; see [the guide](docs/guide.md#tapflow-mobile-target-experimental)).
+2. Allow it once on this machine: `flowctl trust add tapflow local http://192.168.1.20:4000 TAPFLOW_TOKEN`.
+3. Export the token and run: `export TAPFLOW_TOKEN=...`, then `flowctl mobile run --upload`.
+
+`flowctl mobile upload` uploads only the build and prints its id. The verdict is Tapflow's exit code and JUnit report, never a model. Details, exit codes and limits: [docs/guide.md](docs/guide.md#running-mobile-flows).
+
 ## What else it can do (early)
 
 - **`flowctl observe`** crawls your app without clicking anything and reports broken links, 5xx pages and console

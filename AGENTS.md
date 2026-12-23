@@ -46,8 +46,9 @@ to code and issues; classify product bug, spec drift, stale test, environment; i
 | Package | Owns | Interface | May depend on |
 |---|---|---|---|
 | `packages/core` (`@flowctl/core`) | config, flow format, RunSession, evidence, verifier, executor, snapshot + recorder, System 1 client, exploration, save, heal, replay, login, observe (read-only crawler, `AppMap`, free checks) | `src/index.ts` | npm deps only |
-| `packages/cli` (`@flowctl/cli`, bin `flowctl`) | `flowctl replay`, `flowctl login`, `flowctl cleanup`, `flowctl observe`, `flowctl reconcile`, `flowctl trust` | `src/index.ts` (`main`, `formatSummary`), `src/bin.ts` | `core` |
+| `packages/cli` (`@flowctl/cli`, bin `flowctl`) | `flowctl replay`, `flowctl login`, `flowctl cleanup`, `flowctl observe`, `flowctl reconcile`, `flowctl trust`, `flowctl mobile upload`, `flowctl mobile run` | `src/index.ts` (`main`, `formatSummary`), `src/bin.ts` | `core`, `tapflow` |
 | `packages/mcp` (`@flowctl/mcp`, bin `flowctl-mcp`) | MCP stdio server: `flow_run`, `flow_step`, `flow_wait`, `flow_save`, `flow_replay`, each guarded; agent playbook in `skill/` | `src/index.ts` (`createServer`), `src/bin.ts` | `core` |
+| `packages/tapflow` (`@flowctl/tapflow`, no bin) | `uploadBuild`, `runFlows`, `childEnv`, `parseJunit`, `summarize`, `flowNameOf`, `cleanText`, `redact`, `neutralizeTail` for Tapflow mobile runs | `src/index.ts` | nothing (npm deps: none) |
 | `packages/fixture-app` | two-role test app, 12 seeded bugs, sample flows | `src/index.ts` | nothing (tests only) |
 
 Inside `core`: `flow/` (schema, steps, templates, store), `run/` (RunSession, outcome, evidence,

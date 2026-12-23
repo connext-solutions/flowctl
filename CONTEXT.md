@@ -47,6 +47,7 @@
 - **Owner key** — the passphrase-protected Ed25519 key in `~/.config/flowctl-owner-key` that signs store entries; its fingerprint is pinned in the store.
 - **Env class** — `production`, `shared` or `local`, typed by the owner for each env; the destructive-action guard and System 1 rules read it.
 - **Tapflow grant** — an owner-signed store entry that pairs one env, one Tapflow relay origin and one token variable name (ADR 0051); the repo `tapflow` block can only choose among grants.
+- **Mobile run** — `flowctl mobile run`: runs the `tapflow.flows` files on a granted Tapflow relay and device; the verdict is Tapflow's exit code plus its JUnit report, and every flow file needs its own passed testcase (ADR 0051). Its report directory is a fresh temp directory, removed unless `--artifacts`.
 - **Guarded command** — a command that refuses with `trust_missing` before any side effect when the store, the project or its flows root is missing; every command except `--help` and `trust init`, and every MCP tool (`COMMANDS` in core).
 - **Hook** — a flow's `setup`/`teardown` shell text; it runs only with a consent from the store (ADR 0021).
 - **Closure** — the files a hook can read or run under the flows root, found by statically judging its commands; the consent digest covers the hook text and every closure file.
