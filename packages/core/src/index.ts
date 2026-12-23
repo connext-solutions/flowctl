@@ -10,7 +10,37 @@ export {
   type ResolvedEnv,
   type TrustView,
 } from './config.js';
-export { type EffectiveConfig, effectiveConfig } from './config/index.js';
+export {
+  escapeCodePoints,
+  escapeHidden,
+  HIDDEN_CLASS,
+  HIDDEN_PATTERN,
+  isTokenEnvName,
+  type ParsedRelay,
+  parseRelay,
+  readTokenEnv,
+  TOKEN_LENGTH,
+  type TokenEnvState,
+  tokenEnvState,
+} from './foundation/index.js';
+export {
+  type EffectiveConfig,
+  effectiveConfig,
+  FLOW_LIMITS,
+  type FlowLimits,
+  matchFlows,
+  openContained,
+  type ContainedFile,
+  resolveTapflow,
+  type ResolvedTapflow,
+  type Tapflow,
+} from './config/index.js';
+export { checkExportOptions } from './trust/ci/plan.js';
+export {
+  planTapflowRevoke,
+  revokeTapflow,
+  type TapflowRevocation,
+} from './trust/tapflow-revoke.js';
 export {
   FlowError,
   findFlows,
@@ -77,6 +107,9 @@ export {
   addProductionOrigin,
   addProject,
   addSystem1,
+  addTapflow,
+  planTapflow,
+  type TrustedTapflow,
   checkEnvOrigin,
   checkProductionOrigin,
   checkProjectSetting,

@@ -1,5 +1,6 @@
 import {
   type CommandName,
+  COMMANDS,
   ConfigError,
   isCommand,
   type McpCommand,
@@ -55,6 +56,13 @@ export const OPTIONS = {
   'min-seq': { type: 'string' },
   install: { type: 'boolean', default: false },
   'ci-pin': { type: 'string' },
+  label: { type: 'string' },
+  status: { type: 'string' },
+  timeout: { type: 'string' },
+  build: { type: 'string' },
+  upload: { type: 'boolean', default: false },
+  artifacts: { type: 'boolean', default: false },
+  'no-record': { type: 'boolean', default: false },
 } as const;
 
 /** The parsed values of {@link OPTIONS}. */
@@ -71,6 +79,8 @@ export function resolve(positionals: string[]): {
   args: string[];
 } {
   const [command = '', sub, ...rest] = positionals;
+  if (command === 'mobile' && sub !== undefined)
+    return { name: `mobile ${sub}`, args: rest };
   if (command !== 'trust')
     return {
       name: command,
@@ -94,15 +104,24 @@ export function usageError(name: string, positionals: string[]): number {
   if (command === 'trust' && sub !== undefined && !isCommand(name)) {
     if (GROUPS.has(sub)) {
       if (kind !== undefined)
-        text = `flowctl: "trust ${sub} ${kind}" is not available yet.\n${USAGE}`;
+        text = `flowctl: "trust ${sub} ${knownWord(kind)}" is not available yet.\n${USAGE}`;
     } else if (TRUST_SUBCOMMANDS.includes(sub))
       text = `flowctl: "trust ${sub}" is not available yet.\n${USAGE}`;
     else
-      text = `flowctl: "trust ${sub}" is not a trust subcommand; to consent to a flow's hooks run: flowctl trust hook ${sub}`;
+      text = `flowctl: Unknown trust command (name hidden); to consent to a flow's hooks run: flowctl trust hook <flow-name>\n${USAGE}`;
   }
   process.stderr.write(`${text}\n`);
   return 2;
 }
+
+/** The words of every registered command (`trust`, `add`, `env`, ...); a typed word is echoed only when it is one. */
+const COMMAND_WORDS = new Set(
+  Object.keys(COMMANDS).flatMap((c) => c.split(' ')),
+);
+
+/** `word` when it is a word of a registered command, else a fixed text: user input is never echoed. */
+const knownWord = (word: string): string =>
+  COMMAND_WORDS.has(word) ? word : '(name hidden)';
 
 /** A registered command the CLI runs: every command but `--help` and the MCP tools. */
 export type Runnable = Exclude<CommandName, '--help' | McpCommand>;
@@ -115,6 +134,8 @@ export const ARITY: Record<Runnable, (n: number) => boolean> = {
   cleanup: (n) => n === 1,
   observe: (n) => n === 0,
   reconcile: (n) => n <= 1,
+  'mobile upload': (n) => n === 0,
+  'mobile run': (n) => n === 0,
   'trust init': (n) => n === 0,
   'trust verify-bundle': (n) => n === 1,
   'trust export': (n) => n === 1,
@@ -132,8 +153,10 @@ export const ARITY: Record<Runnable, (n: number) => boolean> = {
   'trust key revoke': (n) => n === 1,
   'trust add system1': (n) => n >= 3,
   'trust add origin': (n) => n === 3,
+  'trust add tapflow': (n) => n === 3,
   'trust add destructive': () => true,
   'trust revoke destructive': (n) => n === 1,
+  'trust revoke tapflow': (n) => n === 2,
 };
 
 /** True when `name` is a registered command the CLI runs (not `--help`, not an MCP tool). */
@@ -160,10 +183,7 @@ export function videoMode(value: boolean | undefined): boolean {
  */
 export function traceMode(value: string | undefined): TraceMode | undefined {
   if (value === undefined || value === 'safe') return value;
-  if (value !== 'full')
-    throw new ConfigError(
-      `--trace must be safe or full, not ${JSON.stringify(value)}`,
-    );
+  if (value !== 'full') throw new ConfigError('--trace must be safe or full');
   process.stderr.write(
     'flowctl: --trace full records cookies, request bodies and page content in trace-*.zip; do not attach those traces to a bug or share them.\n',
   );

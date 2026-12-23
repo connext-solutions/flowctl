@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { closeSync, openSync, readSync, writeSync } from 'node:fs';
-import { TrustError } from '@flowctl/core';
+import { displayText, TrustError } from '@flowctl/core';
 
 /**
  * The controlling terminal of the owner, opened directly as `/dev/tty`, never stdin or stdout, so a pipe or
@@ -15,17 +15,27 @@ export interface Tty {
 }
 
 /**
+ * Refuses unless stdin and stdout are terminals. `main.ts` calls it before it reads the config or the trust store for
+ * any `trust add` command, so a piped caller learns nothing about the store.
+ *
+ * @throws {TrustError} `tty_required`.
+ */
+export function assertTty(): void {
+  if (process.stdin.isTTY !== true || process.stdout.isTTY !== true)
+    throw new TrustError(
+      'tty_required',
+      'flowctl trust changes the trust store only in an interactive terminal. Run it yourself, not through a script or an agent.',
+    );
+}
+
+/**
  * Opens `/dev/tty`.
  *
  * @throws {TrustError} `tty_required` when stdin or stdout is not a terminal or there is no `/dev/tty`: every
  *   trust mutation is interactive and refuses without one.
  */
 export function openTty(): Tty {
-  if (process.stdin.isTTY !== true || process.stdout.isTTY !== true)
-    throw new TrustError(
-      'tty_required',
-      'flowctl trust changes the trust store only in an interactive terminal. Run it yourself, not through a script or an agent.',
-    );
+  assertTty();
   let fd: number;
   try {
     fd = openSync('/dev/tty', 'r+');
@@ -36,7 +46,7 @@ export function openTty(): Tty {
     );
   }
   const write = (text: string): void => {
-    writeSync(fd, text);
+    writeSync(fd, displayText(text));
   };
   return {
     write,
@@ -70,7 +80,8 @@ export const NEW_PASSPHRASE_NOTE =
  */
 export function confirmNonce(tty: Tty, what: string): void {
   const nonce = randomBytes(3).toString('hex');
-  const typed = tty.ask(`To ${what}, type ${nonce}: `);
+  const shown = displayText(what).replaceAll('\n', '\\n');
+  const typed = tty.ask(`To ${shown}, type ${nonce}: `);
   if (typed.trim() !== nonce)
     throw new TrustError(
       'confirmation_mismatch',

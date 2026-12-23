@@ -8,5 +8,5 @@ export { formatSummary } from './summary.js';
  * section 1) and returns the exit code. There is no way to name another store here.
  */
 export function main(argv: string[]): Promise<number> {
-  return runCli(argv, { openStore: openTrustStore });
+  return runCli(argv, { openStore: openTrustStore, env: process.env });
 }

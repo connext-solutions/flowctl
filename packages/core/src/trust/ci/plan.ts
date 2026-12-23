@@ -119,6 +119,32 @@ function mapRoots(store: TrustStore, values: string[]) {
 }
 
 /**
+ * The checks of an export's options that need neither the store nor a file: the layout and `--expires`.
+ *
+ * @returns the number of days the bundle is valid.
+ * @throws {TrustError} `layout_invalid` or `expires_invalid` (usage errors, exit 2).
+ */
+export function checkExportOptions(req: {
+  layout?: string | undefined;
+  expires?: string | undefined;
+}): number {
+  if (req.layout !== 'signed')
+    throw usage(
+      'layout_invalid',
+      req.layout === 'uid'
+        ? '--layout uid is not built yet; use --layout signed.'
+        : '--layout must be signed (uid is not built yet).',
+    );
+  const days = req.expires === undefined ? 30 : Number(req.expires);
+  if (!/^[0-9]+$/.test(req.expires ?? '30') || days < 1 || days > 90)
+    throw usage(
+      'expires_invalid',
+      '--expires is a whole number of days, 1 to 90.',
+    );
+  return days;
+}
+
+/**
  * Checks `trust export --for-ci` and returns what it would do, writing nothing (ADR 0025 Amendment 2026-11-02 section
  * 1). Every refusal that needs no terminal comes from here, before the first prompt.
  *
@@ -135,19 +161,7 @@ export function planExport(
   req: ExportRequest,
   now: Date = new Date(),
 ): ExportPlan {
-  if (req.layout !== 'signed')
-    throw usage(
-      'layout_invalid',
-      req.layout === 'uid'
-        ? '--layout uid is not built yet; use --layout signed.'
-        : '--layout must be signed (uid is not built yet).',
-    );
-  const days = req.expires === undefined ? 30 : Number(req.expires);
-  if (!/^[0-9]+$/.test(req.expires ?? '30') || days < 1 || days > 90)
-    throw usage(
-      'expires_invalid',
-      '--expires is a whole number of days, 1 to 90.',
-    );
+  const days = checkExportOptions(req);
   if (store.isCi || store.data.ci !== undefined)
     throw new TrustError(
       'trust_entry_invalid',

@@ -58,7 +58,10 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const run = (argv: string[]): Promise<number> =>
-  runCli([...argv, '--config', file], { openStore: () => store });
+  runCli([...argv, '--config', file], {
+    openStore: () => store,
+    skipTtyCheck: true,
+  });
 const bundleDir = (): string =>
   join(mkdtempSync(join(tmpdir(), 'flowctl-cli-bundle-')), 'bundle');
 const request = (dir: string) => ({
@@ -126,14 +129,24 @@ describe('flowctl trust export --for-ci without a terminal', () => {
   });
 
   it('refuses without --for-ci and without a store', async () => {
-    expect(await run(['trust', 'export', bundleDir()])).toBe(3);
+    expect(await run(['trust', 'export', bundleDir()])).toBe(2);
     expect(err.join('')).toContain('--for-ci');
     err.length = 0;
     expect(
       await runCli(
-        ['trust', 'export', '--for-ci', bundleDir(), '--config', file],
+        [
+          'trust',
+          'export',
+          '--for-ci',
+          bundleDir(),
+          '--layout',
+          'signed',
+          '--config',
+          file,
+        ],
         {
           openStore: () => undefined,
+          skipTtyCheck: true,
         },
       ),
     ).toBe(3);
@@ -165,6 +178,7 @@ describe('the typed phrase of trust export --for-ci', () => {
     expect(existsSync(join(dir, 'bundle.json'))).toBe(true);
     const text = [...reportLines(report), ...exportScreen(plan)].join('\n');
     expect(text).toContain(`ownerFingerprint=${testOwnerKey().fingerprint}`);
+    expect(text).toContain('0 system1, 0 tapflow');
     expect(text).not.toContain('pass-phrase-1234');
   });
 });

@@ -8,6 +8,15 @@
 export { type CappedKey, CEILINGS, MIN_CONFIDENCE } from './ceilings.js';
 export { type EffectiveConfig, effectiveConfig } from './effective.js';
 export { type Target, TargetSchema } from './target-schema.js';
+export { type Tapflow, TapflowSchema } from './tapflow-schema.js';
+export { resolveTapflow, type ResolvedTapflow } from './tapflow.js';
+export {
+  FLOW_LIMITS,
+  type FlowLimits,
+  matchFlows,
+  openContained,
+  type ContainedFile,
+} from './tapflow-files.js';
 export {
   BUDGET_CEILINGS,
   type EnvCeiling,

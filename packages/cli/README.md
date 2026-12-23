@@ -11,6 +11,8 @@ flowctl cleanup <run id> [--json] [--config <path>]
 flowctl observe [--env <env>] [--profile <profile>] [--start <path>] [--json] [--out <file.json>] [--require-complete] [--config <path>]
 flowctl reconcile <run id> [--code <dir>] [--appmap <file>] [--spec <dir>] [--json] [--config <path>]
 flowctl reconcile --gaps [--code <dir>] [--appmap <file>] [--spec <dir>] [--out <dir>] [--json] [--config <path>]
+flowctl mobile upload [--env <env>] [--label <text>] [--status <status>] [--timeout <seconds>] [--config <path>]
+flowctl mobile run [--env <env>] (--build <id> | --upload) [--timeout <seconds>] [--artifacts] [--no-record] [--config <path>]
 flowctl trust init [--replace] [--anchor-dir <abs dir>] [--config <path>]
 flowctl trust hook <name...> [--hook-env NAME] [--pin NAME=VALUE] [--config <path>]
 flowctl trust add env <env> [--config <path>]
@@ -34,6 +36,7 @@ exits `3` with `trust_missing` before touching any file. The list lives in `COMM
 | `0` | every run passed, or usage was requested with `--help` / `-h` as the first argument |
 | `1` | a run failed or a flow is flaky; for `observe`, a free check failed; never for `reconcile` |
 | `2` | for `observe --require-complete`, a pass on a truncated map; an infrastructure error (config, app unreachable, expired profile, System 1 unreachable, hooks without consent, a `ledger_*` error), a run that left records it created on a shared env (`cleanup_incomplete`), or a usage error |
+| `2` (mobile) | `mobile run`: Tapflow errored, no pass could be proven, the run timed out or was cancelled by SIGINT/SIGTERM; `mobile upload`: any failure. `mobile run` exits `1` only when a flow failed |
 | `3` | a trust refusal: no store or project not registered (`trust_missing`), no terminal, tampered store, wrong passphrase, refused env name or class |
 
 `--trace full` adds DOM snapshots to the traces (not safe to share, ADR 0030). `--video` records a demo video per
@@ -110,6 +113,24 @@ the store now records.
 ## Adding a command
 
 Register the command in `COMMANDS` (core `trust/commands.ts`) with its `guarded` flag, then add its argument
-count and handler in `src/main.ts`, a row in `test/guard.test.ts` (it does not compile without one) and a case in
+count in `src/argv.ts` and handler in `src/handlers.ts`, a row in `test/guard.test.ts` (it does not compile without one) and a case in
 `test/cli.browser.test.ts`, which runs commands through the `cli()` helper with a test store. Business logic
 belongs in core, not here.
+
+`flowctl mobile upload` and `flowctl mobile run` (early, ADR 0051) are guarded and non-interactive. They read the
+trust-narrowed `tapflow` block, take the token only from the variable the owner granted (`CliDeps.env`, filled once
+by `main`), and call `@flowctl/tapflow`. `mobile run` uses a fresh temp report directory (kept with `--artifacts`),
+aborts the run on SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGUSR2, SIGALRM, SIGVTALRM or SIGPROF, and passes every string it prints through the package's masking and the CLI's
+terminal-safe escaping. See [docs/guide.md](../../docs/guide.md#running-mobile-flows).
+
+Things to know before you use them: `--artifacts` keeps the report directory (it is not removed) with the raw
+`junit.xml` and screenshots, so treat it as sensitive; on a failed run the last 30 lines of Tapflow's output are
+printed with only the Tapflow token masked, so keep other secrets out of flows; `--timeout` applies to each phase
+(upload and run) when `--upload` is used; `tapflow` is found only on absolute `PATH` entries and is refused when its
+path or real path is inside the repository; `--label` and `--status` apply only with `--upload`; a flow file name with
+an invisible character makes the JUnit report unreadable. On a stop signal flowctl kills the process group after a
+7-second grace; a grandchild that calls `setsid` or a child stuck in uninterruptible I/O can survive, a hung cleanup
+can only be ended with SIGKILL of flowctl (which leaves Tapflow and the report directory behind), any other signal that ends a process by default (SIGABRT, SIGSYS, SIGTRAP, the fault signals such as SIGSEGV, and SIGKILL, which cannot be caught) ends flowctl at once and leaves tapflow running until its own timeout. The verdict depends on Tapflow reporting each testcase's `classname` as exactly the flow path flowctl passed; any other `classname` is an `error` on every run, so compare the values in a `--artifacts` `junit.xml` on the first real run. The relay, device and token variable cannot be changed by a flag or an
+environment variable (`PATH`, `TMPDIR` and `HOME` still matter).
+
+Only the mobile commands and argument parse errors print fixed text for a bad option value. The validators of other commands (`init --base-url` and `--dir`, `trust key --scope`, `--custody` and `--expires`, `--env`, a login profile name, path options) still echo the escaped value in their error text, so do not pass secrets as option values.

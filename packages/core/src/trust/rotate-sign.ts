@@ -16,6 +16,7 @@ export type EntryCounts = Record<
   | 'hooks'
   | 'anchor'
   | 'system1'
+  | 'tapflow'
   | 'reviewerKeys',
   number
 >;
@@ -139,6 +140,16 @@ export function resignStore(
             sig: check({ id: 'system1', kind: 'system1', value }, sig),
           };
         })();
+  const tapflow =
+    d.tapflow === undefined
+      ? undefined
+      : (() => {
+          const { sig, ...value } = d.tapflow;
+          return {
+            ...value,
+            sig: check({ id: 'tapflow', kind: 'tapflow', value }, sig),
+          };
+        })();
   const reviewerKeys = d.reviewerKeys.map((raw) => {
     const element = parseReviewerElement(raw);
     if (element === undefined)
@@ -184,6 +195,7 @@ export function resignStore(
     ...(anchor === undefined ? {} : { anchor }),
     ...(exportSeq === undefined ? {} : { exportSeq }),
     ...(system1 === undefined ? {} : { system1 }),
+    ...(tapflow === undefined ? {} : { tapflow }),
     ownerFingerprint: next?.fingerprint ?? d.ownerFingerprint,
     ownerPublicKey: next?.publicKey.toString('base64') ?? d.ownerPublicKey,
   };
@@ -200,5 +212,6 @@ export const countEntries = (d: TrustStoreDoc): EntryCounts => ({
   hooks: Object.keys(d.hooks).length,
   anchor: d.anchor === undefined ? 0 : 1,
   system1: d.system1 === undefined ? 0 : 1,
+  tapflow: d.tapflow?.grants.length ?? 0,
   reviewerKeys: d.reviewerKeys.length,
 });

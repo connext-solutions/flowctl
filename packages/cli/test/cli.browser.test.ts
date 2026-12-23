@@ -235,6 +235,7 @@ describe('flowctl trust (ADR 0021, ADR 0025)', () => {
     [['locale', 'vi_VN'], 'not a locale'],
     [['production-origin', 'https://erp.example.com/x'], 'not an origin'],
     [['production-origin', 'https://erp.example.com'], 'tty_required'],
+    [['tapflow', 'local', 'http://h:1/x', 'TAPFLOW_TOKEN'], 'tty_required'],
   ])(
     'trust add %j exits 3 with %s before any prompt (T1.0)',
     async (args, says) => {
@@ -279,7 +280,7 @@ describe('flowctl trust (ADR 0021, ADR 0025)', () => {
     expect(await cli(['trust', 'leave-approve', '--config', configFile])).toBe(
       2,
     );
-    expect(err.join('')).toContain('flowctl trust hook leave-approve');
+    expect(err.join('')).toContain('flowctl trust hook <flow-name>');
   });
 
   it('ignores --trust-hooks with a warning; sample flows have no hooks and still replay', async () => {

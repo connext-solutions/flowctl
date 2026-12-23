@@ -7,7 +7,7 @@
  */
 
 /** Packages that are released, by directory under `packages/`; fixture-app stays unpublished. */
-export const RELEASED = ['core', 'cli', 'mcp'];
+export const RELEASED = ['core', 'tapflow', 'cli', 'mcp'];
 
 /** Base of the release asset URLs of the public repository. */
 export const DOWNLOAD_BASE = 'https://github.com/connext-solutions/flowctl/releases/download';

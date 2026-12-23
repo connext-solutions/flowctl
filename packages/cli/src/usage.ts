@@ -21,6 +21,14 @@ export const USAGE = `Usage:
   flowctl reconcile --gaps [--code <dir>] [--appmap <file>] [--spec <dir>] [--out <dir>] [--json] [--config <path>]
                                          write the coverage gaps between code, the latest crawl (or --appmap) and
                                          the spec as gaps.json and gaps.md (default <flows>/gaps)
+  flowctl mobile upload [--env <env>] [--label <text>] [--status Backlog|"In Progress"|Done|Rejected] [--timeout <seconds>] [--config <path>]
+                                         upload tapflow.build to the Tapflow relay the owner granted for the env and
+                                         print "build: <id>"; the token is read from the granted variable (early)
+  flowctl mobile run [--env <env>] (--build <id> | --upload [--label <text>] [--status <status>]) [--timeout <seconds>] [--artifacts] [--no-record] [--config <path>]
+                                         run the tapflow.flows on the granted relay and device; the verdict is
+                                         Tapflow's exit code and JUnit report; exits 0 passed, 1 failed, 2 error or
+                                         cancelled; --timeout is per phase (with --upload the upload and the run
+                                         each get it: defaults 600 and 1800 s, worst case both) (early)
   flowctl trust init [--anchor-dir <abs dir>] [--config <path>]
                                          create this machine's trust store and owner key (interactive); the
                                          store head is also kept in the keychain, or in --anchor-dir without one
@@ -45,6 +53,11 @@ export const USAGE = `Usage:
   flowctl trust add system1 <host:port> <KEY_ENV> <env...> [--config <path>]
                                          allow a System 1 endpoint, its key variable and the envs it may run in
                                          (interactive)
+  flowctl trust add tapflow <env> <relay> <TOKEN_ENV> [--config <path>]
+                                         allow a Tapflow relay, its token variable and an env it may run in
+                                         (interactive)
+  flowctl trust revoke tapflow <env> <relay> [--config <path>]
+                                         remove the Tapflow grants of an env at a relay (interactive)
   flowctl trust add project [<name>] [--config <path>]
                                          register this checkout (or record its identity) in the trust store (interactive)
   flowctl trust add destructive <flow> --env <env> --from-run <run id> [--days <n>] [--config <path>]

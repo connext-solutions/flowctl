@@ -27,6 +27,24 @@ export {
 } from './safe-fs.js';
 export { isPrivateHost } from './hosts.js';
 export {
+  escapeCodePoints,
+  escapeHidden,
+  HIDDEN_CLASS,
+  HIDDEN_PATTERN,
+  hasHiddenChars,
+} from './hidden.js';
+export {
+  canonicalOrigin,
+  originKey,
+  isTokenEnvName,
+  parseRelay,
+  type ParsedRelay,
+  readTokenEnv,
+  type TokenEnvState,
+  TOKEN_LENGTH,
+  tokenEnvState,
+} from './relay.js';
+export {
   FIXTURES_DIR,
   MAX_UPLOAD_BYTES,
   readFixture,

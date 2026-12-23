@@ -11,3 +11,13 @@ description = "TypeSafe API key assigned to TYPESAFE_API_KEY"
 regex = '''TYPESAFE_API_KEY\s*[=:]\s*['"]?([A-Za-z0-9_\-]{16,})'''
 secretGroup = 1
 keywords = ["typesafe_api_key"]
+
+[[allowlists]]
+description = "Synthetic token fixtures in the Tapflow redaction and parse-error tests. They are not credentials; the tests check that such strings never reach output."
+targetRules = ["generic-api-key"]
+paths = [
+  '''^packages/cli/test/parse-error\.test\.ts$''',
+  '''^packages/cli/test/mobile-helpers\.ts$''',
+  '''^packages/tapflow/test/redact\.test\.ts$''',
+  '''^packages/tapflow/test/summarize-expected\.test\.ts$''',
+]

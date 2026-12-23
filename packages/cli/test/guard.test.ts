@@ -26,12 +26,17 @@ type Guarded = Exclude<
   McpCommand
 >;
 
+const isInteractive = (name: string): boolean =>
+  'interactive' in COMMANDS[name as keyof typeof COMMANDS];
+
 const ARGV: Record<Guarded, string[]> = {
   replay: ['replay'],
   login: ['login', 'manager'],
   cleanup: ['cleanup', 'r_lq3k2a1b9f0e'],
   observe: ['observe'],
   reconcile: ['reconcile', 'r_lq3k2a1b9f0e'],
+  'mobile upload': ['mobile', 'upload'],
+  'mobile run': ['mobile', 'run', '--build', '1'],
   'trust hook': ['trust', 'hook', 'leave-approve'],
   'trust add env': ['trust', 'add', 'env', 'local'],
   'trust add profile': [
@@ -43,6 +48,13 @@ const ARGV: Record<Guarded, string[]> = {
     'secret',
   ],
   'trust add project': ['trust', 'add', 'project'],
+  'trust revoke tapflow': [
+    'trust',
+    'revoke',
+    'tapflow',
+    'local',
+    'http://192.168.1.20:4000',
+  ],
   'trust add default-env': ['trust', 'add', 'default-env', 'local'],
   'trust add language': ['trust', 'add', 'language', 'vi'],
   'trust add locale': ['trust', 'add', 'locale', 'vi-VN'],
@@ -112,6 +124,14 @@ const ARGV: Record<Guarded, string[]> = {
     'signed',
     '--runner-root',
     '/a=/b',
+  ],
+  'trust add tapflow': [
+    'trust',
+    'add',
+    'tapflow',
+    'local',
+    'http://192.168.1.20:4000',
+    'TAPFLOW_TOKEN',
   ],
   'trust add system1': [
     'trust',
@@ -190,17 +210,34 @@ describe('guarded commands without a trust store', () => {
     expect(err.join('')).toContain('tty_required');
   });
   it.each(Object.entries(ARGV))(
-    '%s ends trust_missing and touches no file',
+    '%s ends trust_missing and touches no file (terminal present)',
     async (_, argv) => {
       const p = project();
       const before = tree(p.root);
       expect(
         await runCli([...argv, '--config', p.file], {
           openStore: () => undefined,
+          skipTtyCheck: true,
         }),
       ).toBe(3);
       expect(err.join('')).toContain('trust_missing');
       expect(err.join('')).toContain('flowctl trust init');
+      expect(tree(p.root)).toEqual(before);
+    },
+  );
+
+  it.each(Object.entries(ARGV).filter(([n]) => isInteractive(n)))(
+    '%s piped learns nothing: tty_required, no store read, no file touched',
+    async (_, argv) => {
+      const p = project();
+      const before = tree(p.root);
+      const openStore = vi.fn(() => undefined);
+      expect(await runCli([...argv, '--config', p.file], { openStore })).toBe(
+        3,
+      );
+      expect(err.join('')).toContain('tty_required');
+      expect(err.join('')).not.toContain('trust_missing');
+      expect(openStore).not.toHaveBeenCalled();
       expect(tree(p.root)).toEqual(before);
     },
   );
@@ -219,7 +256,7 @@ describe('guarded commands without a trust store', () => {
     [['trust', 'link'], 'not available yet'],
     [['trust', 'add', 'root', 'x'], 'not available yet'],
     [['trust', 'key', 'list'], 'not available yet'],
-    [['trust', 'leave-approve'], 'flowctl trust hook leave-approve'],
+    [['trust', 'leave-approve'], 'flowctl trust hook <flow-name>'],
   ])('%j is a usage error that says %s', async (argv, says) => {
     expect(await runCli(argv, { openStore: () => undefined })).toBe(2);
     expect(err.join('')).toContain(says);

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { TargetSchema } from './config/index.js';
+import { TapflowSchema, TargetSchema } from './config/index.js';
 
 export const CONFIG_FILE = 'flowctl.config.yaml';
 
@@ -81,6 +81,7 @@ export const ConfigSchema = z
     hookTimeout: z.number().int().positive().default(120_000),
     snapshotIgnore: z.array(z.string()).default([]),
     system1: System1Schema.optional(),
+    tapflow: TapflowSchema.optional(),
     target: TargetSchema.default(TargetSchema.parse({})),
     defaultEnv: z.string(),
     envs: z.record(NameSchema, EnvSchema),
@@ -103,6 +104,8 @@ export interface TrustView {
   noDefault?: string;
   /** Why System 1 may not be used at all: its endpoint or key variable is outside the store's `system1` section. */
   system1Refused?: string;
+  /** Why Tapflow may not be used at all: the store holds no grant for this relay, token variable and env (ADR 0051). */
+  tapflowRefused?: string;
   /**
    * Per trusted env, the origins a run may visit and call: the repo `target.scope` lists intersected with the env
    * origin plus the store's `visitOrigins` and `callOrigins` (ADR 0024 sections 1 and 3). Read by the scope guard

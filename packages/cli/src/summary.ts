@@ -1,5 +1,10 @@
 import { basename } from 'node:path';
-import { assertNever, RESULT_SCHEMA_VERSION } from '@flowctl/core';
+import {
+  assertNever,
+  escapeCodePoints,
+  HIDDEN_PATTERN,
+  RESULT_SCHEMA_VERSION,
+} from '@flowctl/core';
 import type {
   CleanupResult,
   FlowFileError,
@@ -41,27 +46,37 @@ export const MAX_SHOWN = 300;
  * Control characters (C0, DEL, C1), line and paragraph separators, and the bidirectional and zero-width format
  * characters: anything that can move the cursor, hide text or reorder it on a terminal.
  */
-const UNSAFE_CLASS =
-  '[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]';
-const UNSAFE = new RegExp(UNSAFE_CLASS, 'gu');
+const UNSAFE = new RegExp(
+  '[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff\\u0600-\\u0605\\u06dd\\u070f\\u17b4\\u17b5\\u180b-\\u180d\\u180f\\ufff9-\\ufffb\\u{1d173}-\\u{1d17a}\\u{110bd}\\u034f\\u115f\\u1160\\u2800\\u3164\\uffa0\\ufffc\\u{e0000}-\\u{e007f}\\u{e0100}-\\u{e01ef}]',
+  'gu',
+);
+const STRICT = new RegExp(HIDDEN_PATTERN, 'gu');
 
 /**
  * `text` made safe to print on a terminal (issue #54): every unsafe character is written `\u{XXXX}` (`\n`, `\r`
  * and `\t` keep their short form), and the result is cut to `max` characters with `…`. A page that puts escape
  * sequences into an input value, a console message or a response body can then neither forge a pass line nor hide
- * the failure.
+ * the failure. With `strict` it also escapes every hidden character of `HIDDEN_CLASS` (no-break and other spaces,
+ * joiners, variation selectors, long runs of combining marks), as the consent screens and error lines do; the
+ * summaries keep the lenient set so legitimate page text (emoji, Vietnamese, no-break spaces) stays readable.
  *
  * @example terminalSafe('\u001b[8m✔ ok') // '\\u{001B}[8m✔ ok'
  */
-export function terminalSafe(text: string, max: number = MAX_SHOWN): string {
-  const escaped = text.replace(UNSAFE, (c) =>
-    c === '\n'
-      ? '\\n'
-      : c === '\r'
-        ? '\\r'
-        : c === '\t'
-          ? '\\t'
-          : `\\u{${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}}`,
+export function terminalSafe(
+  text: string,
+  max: number = MAX_SHOWN,
+  strict = false,
+): string {
+  const escaped = text.replace(strict ? STRICT : UNSAFE, (c) =>
+    c === ' '
+      ? c
+      : c === '\n'
+        ? '\\n'
+        : c === '\r'
+          ? '\\r'
+          : c === '\t'
+            ? '\\t'
+            : escapeCodePoints(c),
   );
   const chars = [...escaped];
   return chars.length > max ? `${chars.slice(0, max).join('')}…` : escaped;

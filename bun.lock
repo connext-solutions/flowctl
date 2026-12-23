@@ -19,6 +19,7 @@
       },
       "dependencies": {
         "@flowctl/core": "workspace:*",
+        "@flowctl/tapflow": "workspace:*",
       },
       "devDependencies": {
         "@flowctl/fixture-app": "workspace:*",
@@ -60,6 +61,10 @@
         "@modelcontextprotocol/client": "2.4.0",
       },
     },
+    "packages/tapflow": {
+      "name": "@flowctl/tapflow",
+      "version": "0.5.0",
+    },
   },
   "packages": {
     "@flowctl/cli": ["@flowctl/cli@workspace:packages/cli"],
@@ -69,6 +74,8 @@
     "@flowctl/fixture-app": ["@flowctl/fixture-app@workspace:packages/fixture-app"],
 
     "@flowctl/mcp": ["@flowctl/mcp@workspace:packages/mcp"],
+
+    "@flowctl/tapflow": ["@flowctl/tapflow@workspace:packages/tapflow"],
 
     "@jridgewell/resolve-uri": ["@jridgewell/resolve-uri@3.1.2", "", {}, "sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw=="],
 

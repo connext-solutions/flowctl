@@ -20,6 +20,7 @@ export default defineConfig({
       ),
       '@flowctl/core': entry('core'),
       '@flowctl/fixture-app': entry('fixture-app'),
+      '@flowctl/tapflow': entry('tapflow'),
     },
   },
   test: {

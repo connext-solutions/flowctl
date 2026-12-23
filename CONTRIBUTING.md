@@ -36,9 +36,11 @@ Releases are GitHub Releases with npm tarballs (ADR 0031), published to npm too 
 git tag v0.5.0 && git push origin v0.5.0
 ```
 
-The `Release` workflow packs the three packages, installs them into an empty project, runs both bins and publishes
+The `Release` workflow packs the four packages, installs them into an empty project, runs both bins and publishes
 the release. It also builds the MCP bundle (`flowctl-mcp-<version>.mcpb`) and its `server.json`, and a second job
 publishes that entry to the official MCP Registry with GitHub OIDC (ADR 0044). Between the two, the `npm` job publishes
-`@flowctl/core`, `@flowctl/cli` and `@flowctl/mcp` with npm trusted publishing; each package on npmjs.com must list
-`connext-solutions/flowctl`, workflow `release.yml`, as its trusted publisher. To try the packing locally:
+`@flowctl/core`, `@flowctl/tapflow`, `@flowctl/cli` and `@flowctl/mcp` (in that order) with npm trusted publishing; each
+package on npmjs.com must list `connext-solutions/flowctl`, workflow `release.yml`, as its trusted publisher. A new package
+needs a manual first publish and that setting before its first release, and a preflight step fails early when one is
+missing (ADR 0052). To try the packing locally:
 `bun run build && node scripts/pack-release.mjs --version <version> --out /tmp/release && node scripts/pack-mcpb.mjs --version <version> --out /tmp/release`.
