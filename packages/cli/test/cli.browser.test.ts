@@ -280,7 +280,7 @@ describe('flowctl trust (ADR 0021, ADR 0025)', () => {
     expect(await cli(['trust', 'leave-approve', '--config', configFile])).toBe(
       2,
     );
-    expect(err.join('')).toContain('flowctl trust hook leave-approve');
+    expect(err.join('')).toContain('flowctl trust hook <flow-name>');
   });
 
   it('ignores --trust-hooks with a warning; sample flows have no hooks and still replay', async () => {

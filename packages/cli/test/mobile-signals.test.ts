@@ -24,7 +24,16 @@ afterEach(async () => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-const SIGNALS = STOP_SIGNALS;
+const SIGNALS = [
+  'SIGINT',
+  'SIGTERM',
+  'SIGHUP',
+  'SIGQUIT',
+  'SIGUSR2',
+  'SIGALRM',
+  'SIGVTALRM',
+  'SIGPROF',
+] as const;
 const counts = (): number[] => SIGNALS.map((s) => process.listenerCount(s));
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 async function until(ok: () => boolean): Promise<void> {
@@ -33,6 +42,10 @@ async function until(ok: () => boolean): Promise<void> {
 }
 
 describe('mobile run signal handling', () => {
+  it('listens to exactly the eight stop signals', () => {
+    expect([...STOP_SIGNALS]).toEqual([...SIGNALS]);
+  });
+
   it.each(SIGNALS)(
     '%s stops the run: cancelled, exit 2, cleaned up',
     async (signal) => {

@@ -51,7 +51,7 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     });
   } catch (e) {
     process.stderr.write(
-      `flowctl: ${parseErrorText(e instanceof Error ? e.message : String(e), Object.keys(OPTIONS))}\n${USAGE}\n`,
+      `flowctl: ${parseErrorText(e instanceof Error ? e.message : String(e), Object.keys(OPTIONS), argv)}\n${USAGE}\n`,
     );
     return 2;
   }

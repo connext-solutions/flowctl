@@ -112,7 +112,7 @@ const junit = arg('junit');
 const flows = process.argv.slice(2).filter((x) => /\\.ya?ml$/.test(x));
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 if (mode.cases && junit) fs.writeFileSync(junit, '<testsuites><testsuite tests="' + mode.cases.length + '">' + mode.cases.map(([n, f], i) => { const file = flows[i]; const name = n ?? file.slice(file.lastIndexOf('/') + 1).replace(/\\.ya?ml$/, ''); return '<testcase name="' + esc(name) + '" classname="' + esc(file) + '">' + (f === null ? '' : '<failure message="' + esc(f) + '"/>') + '</testcase>'; }).join('') + '</testsuite></testsuites>');
-else if (mode.junit !== undefined && junit) fs.writeFileSync(junit, mode.junit);
+else if (mode.junit !== undefined && junit) fs.writeFileSync(junit, mode.junit.replace(/\\{\\{flow:([^}]*)\\}\\}/g, (_m, n) => flows.find((f) => f.slice(f.lastIndexOf('/') + 1).replace(/\\.ya?ml$/, '') === n) ?? n));
 const art = arg('artifacts');
 if (art) { fs.mkdirSync(art, { recursive: true }); fs.writeFileSync(art + '/shot.png', 'x'); }
 if (mode.stdout) process.stdout.write(mode.stdout.replaceAll('$TOKEN', process.env.TAPFLOW_TOKEN ?? ''));
@@ -144,8 +144,8 @@ export const junit = (cases: [string, string?][]): string =>
   `<testsuite tests="${cases.length}">${cases
     .map(([n, f]) =>
       f === undefined
-        ? `<testcase name="${n}"/>`
-        : `<testcase name="${n}"><failure message="${f}"/></testcase>`,
+        ? `<testcase name="${n}" classname="{{flow:${n}}}"/>`
+        : `<testcase name="${n}" classname="{{flow:${n}}}"><failure message="${f}"/></testcase>`,
     )
     .join('')}</testsuite>`;
 

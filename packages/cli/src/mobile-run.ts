@@ -3,9 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ConfigError, type LoadedConfig, matchFlows } from '@flowctl/core';
 import {
-  flowNameOf,
   JunitParseError,
-  readJunit,
   readJunitFile,
   runFlows,
   summarize,
@@ -72,31 +70,17 @@ async function readReport(
 }
 
 /**
- * The expected flows of a run, one entry per matched flow file.
+ * The expected flows of a run: one entry per matched flow file, by its absolute path alone.
  *
- * @remarks Tapflow reports each testcase with `classname` = the flow path as it was passed (read in the 0.37.0 source,
- *   verified here only against a fake). When every testcase of the report carries a `classname`, each flow is
- *   expected by its path alone: a testcase named by the flow's YAML `name:` (which flowctl never reads) can then never
- *   stand in for another flow, even after a retry. Only a report without `classname` falls back to the file name as an
- *   alias, and then only for a name that no other matched flow shares (`login.yaml` and `login.yml` or `a/login.yaml`
- *   and `b/login.yaml` are expected by path alone). A report that names flows differently gives a false `error`,
- *   never a false pass.
+ * @remarks `summarize` is called with `matchBy: 'classname'`: an entry matches the `classname` of a passed testcase
+ *   and never its `name`, so a flow whose YAML `name:` equals another flow's path cannot stand in for it. Tapflow
+ *   reports each testcase with `classname` = the flow path as it was passed (read in the 0.37.0 source, verified here
+ *   only against a fake). A report in which any testcase has no `classname`, or names a flow differently, is an
+ *   `error` ("flow never ran"), never a pass. A retry (two testcases with one classname) satisfies one entry only.
+ *   The file-name alias of earlier versions is gone: real Tapflow always writes a `classname`, so nothing needs it.
  */
-export function expectedOf(
-  flows: string[],
-  xml?: string,
-): (string | string[])[] {
-  const state = readJunit(xml);
-  const byPath =
-    state.available &&
-    state.flows.length > 0 &&
-    state.flows.every((f) => f.classname !== undefined);
-  const counts = new Map<string, number>();
-  for (const f of flows)
-    counts.set(flowNameOf(f), (counts.get(flowNameOf(f)) ?? 0) + 1);
-  return flows.map((f) =>
-    byPath || (counts.get(flowNameOf(f)) ?? 0) > 1 ? [f] : [flowNameOf(f), f],
-  );
+export function expectedOf(flows: string[]): string[][] {
+  return flows.map((f) => [f]);
 }
 
 /** Starts `tapflow` for `flows` in a fresh `reportDir` and prints the summary; `signal` stops it. */
@@ -135,7 +119,8 @@ async function execute(
   });
   const report = await readReport(result.junitPath);
   const summary = summarize(result, report.xml, {
-    expectedFlows: expectedOf(flows, report.xml),
+    expectedFlows: expectedOf(flows),
+    matchBy: 'classname',
   });
   return {
     code: exitCodeOf(summary.verdict),
@@ -164,9 +149,11 @@ const reportUploaded = (id: string | undefined): void => {
  * @remarks The verdict is Tapflow's exit code and JUnit report and nothing else (ADR 0051 decision 7). Flows are the
  *   `tapflow.flows` globs expanded by `matchFlows`, and every one must have its own passed testcase. The report
  *   directory is a fresh `mkdtemp` directory under the system temp directory, removed afterwards unless `--artifacts`
- *   keeps it (then its path is printed). SIGINT, SIGTERM, SIGHUP, SIGQUIT and SIGUSR2 are handled from before the upload until the
+ *   keeps it (then its path is printed). SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGUSR2, SIGALRM, SIGVTALRM and SIGPROF are handled from before the upload until the
  *   directory is removed: the first stops the upload or the run and ends it `cancelled` (exit 2), later ones are
- *   ignored. Writes to a closed terminal never skip the cleanup. SIGKILL of flowctl itself cannot be handled.
+ *   ignored. Writes to a closed terminal never skip the cleanup. SIGKILL cannot be handled, and any other signal that ends a
+ *   process by default and is not listed (SIGABRT, SIGSYS, SIGTRAP, the fault signals) ends flowctl and leaves tapflow
+ *   running until its own timeout.
  * @returns 0 passed, 1 failed, 2 error or cancelled.
  * @throws {ConfigError} when no flows are configured, a glob matches nothing, `tapflow` cannot be found, or a step
  *   cannot be done.
@@ -244,9 +231,10 @@ export async function mobileRun(
         });
     }
     if (stop.signal.aborted && code !== 2) {
-      say(
-        'mobile run: result overridden: stop signal received; exit 2 (the summary above is not the outcome)\n',
-      );
+      const overridden =
+        'mobile run: result overridden: stop signal received; exit 2 (the summary above is not the outcome)\n';
+      if (process.stdout.writable && !process.stdout.destroyed) say(overridden);
+      else tell(process.stderr, overridden);
       code = 2;
     }
     if (code === 2) reportUploaded(uploaded);

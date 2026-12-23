@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = new URL('../src/', import.meta.url);
 const SEAMS = /\b(tapflowBin|runFlows|uploadBuild|skipTtyCheck)\b/;
-const ASSIGNED =
-  /\b(tapflowBin|runFlows|uploadBuild|skipTtyCheck)\b\s*\??\s*[:=](?!=)/g;
 
 /** The files that read a seam of `CliDeps`; `deps.ts` declares them. Nothing else may even name one. */
 const CONSUMERS = [
@@ -37,13 +35,35 @@ describe('test seams of CliDeps are never set by the real CLI', () => {
     },
   );
 
-  it('only deps.ts declares a seam, and no consumer assigns one', () => {
-    const assigned = files
+  it('a consumer only reads a seam (deps.x, ?? x, an import) or passes the resolved binary on', () => {
+    const left = files
       .filter((f) => f !== 'deps.ts')
-      .flatMap((f) =>
-        [...code(f).matchAll(ASSIGNED)].map((m) => `${f}:${m[0]}`),
-      );
-    expect(assigned).toEqual(['mobile-run.ts:tapflowBin:']);
+      .flatMap((f) => {
+        const text = code(f)
+          .replace(/import\s[^;]*;/g, '')
+          .replace(
+            /\bdeps\.(tapflowBin|runFlows|uploadBuild|skipTtyCheck)\b/g,
+            '',
+          )
+          .replace(/\?\?\s*(runFlows|uploadBuild)\b/g, '')
+          .replace(/\btapflowBin:\s*o\.launcher\.bin\b/g, '');
+        return [...text.matchAll(new RegExp(SEAMS, 'g'))].map(
+          (m) => `${f}:${m[0]}`,
+        );
+      });
+    expect(left).toEqual([]);
+  });
+
+  it('the rule catches shorthand and computed assignments', () => {
+    const strip = (t: string): string[] =>
+      [
+        ...t
+          .replace(/\bdeps\.(runFlows)\b/g, '')
+          .matchAll(new RegExp(SEAMS, 'g')),
+      ].map((m) => m[0]);
+    expect(strip('const d = { uploadBuild };')).toEqual(['uploadBuild']);
+    expect(strip("const d = { ['runFlows']: x };")).toEqual(['runFlows']);
+    expect(strip('const s = deps.runFlows;')).toEqual([]);
   });
 
   it('index.ts hands over the store and the environment only', () => {

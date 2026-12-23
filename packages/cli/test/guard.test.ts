@@ -256,7 +256,7 @@ describe('guarded commands without a trust store', () => {
     [['trust', 'link'], 'not available yet'],
     [['trust', 'add', 'root', 'x'], 'not available yet'],
     [['trust', 'key', 'list'], 'not available yet'],
-    [['trust', 'leave-approve'], 'flowctl trust hook leave-approve'],
+    [['trust', 'leave-approve'], 'flowctl trust hook <flow-name>'],
   ])('%j is a usage error that says %s', async (argv, says) => {
     expect(await runCli(argv, { openStore: () => undefined })).toBe(2);
     expect(err.join('')).toContain(says);

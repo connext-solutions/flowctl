@@ -1,8 +1,8 @@
 import { DRAIN_MS, KILL_GRACE_MS } from '@flowctl/tapflow';
 
 /**
- * The signals that stop a mobile command: Ctrl-C, a plain kill, a closed terminal, a quit (Ctrl-backslash) and
- * SIGUSR2. Each of them ends the process by default, which would orphan the detached `tapflow` child.
+ * The signals that stop a mobile command: Ctrl-C, a plain kill, a closed terminal, a quit (Ctrl-backslash), SIGUSR2 and
+ * the timer signals SIGALRM, SIGVTALRM and SIGPROF. Each of them ends the process by default, which would orphan the detached `tapflow` child.
  */
 export const STOP_SIGNALS = [
   'SIGINT',
@@ -10,6 +10,9 @@ export const STOP_SIGNALS = [
   'SIGHUP',
   'SIGQUIT',
   'SIGUSR2',
+  'SIGALRM',
+  'SIGVTALRM',
+  'SIGPROF',
 ] as const;
 
 /** The seconds Tapflow may take to stop after the first signal (its kill grace plus the pipe drain time). */
@@ -51,8 +54,9 @@ const NOTICE: Record<Phase, string> = {
  * Listens for the {@link STOP_SIGNALS} until `dispose`. The first one aborts `signal` and prints one best-effort line;
  * every later one is ignored on purpose, so a second Ctrl-C cannot kill flowctl while the detached `tapflow` child
  * still holds the token and the report directory has not been removed. The handlers stay until the caller has cleaned
- * up. A no-op `error` listener sits on stdout and stderr for the same time, so a closed terminal (EPIPE) cannot raise
- * an unhandled error and end the process before the cleanup.
+ * up. A no-op `error` listener sits on stdout and stderr for the same time and one turn of the event loop longer
+ * (removed in a `setImmediate` after `dispose`), so a closed terminal (EPIPE) cannot raise an unhandled error, not even
+ * for the last write.
  */
 export function stopOnSignals(): StopSignals {
   const control = new AbortController();
@@ -73,8 +77,10 @@ export function stopOnSignals(): StopSignals {
     },
     dispose: () => {
       for (const s of STOP_SIGNALS) process.off(s, onSignal);
-      process.stdout.off('error', quiet);
-      process.stderr.off('error', quiet);
+      setImmediate(() => {
+        process.stdout.off('error', quiet);
+        process.stderr.off('error', quiet);
+      });
     },
   };
 }

@@ -59,22 +59,58 @@ const verdictOf = async (
 };
 
 describe('expectedOf', () => {
-  const flows = ['/r/a/login.yaml', '/r/b/login.yaml', '/r/pay.yaml'];
-  it('uses the path alone for every flow when the report names each testcase by path', () => {
-    const xml = suite([['x', '/r/pay.yaml']]);
-    expect(expectedOf(flows, xml)).toEqual(flows.map((f) => [f]));
-  });
-  it('adds the file name as an alias only without classnames, and only when it is unique', () => {
-    const xml = '<testsuite><testcase name="pay"/></testsuite>';
-    expect(expectedOf(flows, xml)).toEqual([
+  it('expects every flow by its path alone', () => {
+    expect(expectedOf(['/r/a/login.yaml', '/r/pay.yaml'])).toEqual([
       ['/r/a/login.yaml'],
-      ['/r/b/login.yaml'],
-      ['pay', '/r/pay.yaml'],
+      ['/r/pay.yaml'],
     ]);
-    expect(expectedOf(['/r/login.yaml', '/r/login.yml'])).toEqual([
-      ['/r/login.yaml'],
-      ['/r/login.yml'],
-    ]);
+  });
+});
+
+describe('a testcase named like another flow path cannot stand in for it', () => {
+  const two = { 'a.yaml': 'steps: []', 'b.yaml': 'steps: []' };
+  it.each([
+    ['name is the path of a, classname is b, twice', 'A_B', 'A_B'],
+    ['names b and the path of a, classname b', 'b_B', 'A_B'],
+  ])(
+    '%s: a never ran, so the run is an error',
+    async (_label, first, second) => {
+      const { p, at } = project(two);
+      const sub = (k: string): [string, string] => {
+        const [n] = k.split('_');
+        return [n === 'A' ? at('a.yaml') : (n ?? ''), at('b.yaml')];
+      };
+      expect(await verdictOf(p, suite([sub(first), sub(second)]))).toBe(2);
+    },
+  );
+  it('passes when each flow has a testcase of its own, with a retry or a YAML name', async () => {
+    const { p, at } = project(two);
+    expect(
+      await verdictOf(
+        p,
+        suite([
+          ['x', at('a.yaml')],
+          ['y', at('b.yaml')],
+        ]),
+      ),
+    ).toBe(0);
+    expect(
+      await verdictOf(
+        p,
+        suite([
+          ['a', at('a.yaml')],
+          ['a', at('a.yaml')],
+          ['b', at('b.yaml')],
+        ]),
+      ),
+    ).toBe(0);
+  });
+  it('fails closed when one testcase has no classname', async () => {
+    const { p, at } = project(two);
+    const xml = `<testsuites><testsuite><testcase name="a" classname="${at('a.yaml')}"/><testcase name="b"/></testsuite></testsuites>`;
+    expect(await verdictOf(p, xml)).toBe(2);
+    const mirror = `<testsuites><testsuite><testcase name="a"/><testcase name="b" classname="${at('b.yaml')}"/></testsuite></testsuites>`;
+    expect(await verdictOf(p, mirror)).toBe(2);
   });
 });
 
@@ -103,7 +139,7 @@ describe('two flows that look alike are never mistaken for each other', () => {
     );
     expect(code).toBe(2);
   });
-  it('is a false error, never a false pass, when the report has no classname', async () => {
+  it('is a false error, never a false pass, when the report has no classname at all', async () => {
     const { p } = project(twins);
     const code = await verdictOf(
       p,

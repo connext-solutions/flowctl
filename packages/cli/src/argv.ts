@@ -1,5 +1,6 @@
 import {
   type CommandName,
+  COMMANDS,
   ConfigError,
   isCommand,
   type McpCommand,
@@ -7,7 +8,6 @@ import {
   TRUST_SUBCOMMANDS,
 } from '@flowctl/core';
 import type { parseArgs } from 'node:util';
-import { echoWord } from './report-error.js';
 import { USAGE } from './usage.js';
 
 /** The options every command accepts; each command reads only its own. */
@@ -104,15 +104,24 @@ export function usageError(name: string, positionals: string[]): number {
   if (command === 'trust' && sub !== undefined && !isCommand(name)) {
     if (GROUPS.has(sub)) {
       if (kind !== undefined)
-        text = `flowctl: "trust ${echoWord(sub)} ${echoWord(kind)}" is not available yet.\n${USAGE}`;
+        text = `flowctl: "trust ${sub} ${knownWord(kind)}" is not available yet.\n${USAGE}`;
     } else if (TRUST_SUBCOMMANDS.includes(sub))
-      text = `flowctl: "trust ${echoWord(sub)}" is not available yet.\n${USAGE}`;
+      text = `flowctl: "trust ${sub}" is not available yet.\n${USAGE}`;
     else
-      text = `flowctl: "trust ${echoWord(sub)}" is not a trust subcommand; to consent to a flow's hooks run: flowctl trust hook ${echoWord(sub)}`;
+      text = `flowctl: Unknown trust command (name hidden); to consent to a flow's hooks run: flowctl trust hook <flow-name>\n${USAGE}`;
   }
   process.stderr.write(`${text}\n`);
   return 2;
 }
+
+/** The words of every registered command (`trust`, `add`, `env`, ...); a typed word is echoed only when it is one. */
+const COMMAND_WORDS = new Set(
+  Object.keys(COMMANDS).flatMap((c) => c.split(' ')),
+);
+
+/** `word` when it is a word of a registered command, else a fixed text: user input is never echoed. */
+const knownWord = (word: string): string =>
+  COMMAND_WORDS.has(word) ? word : '(name hidden)';
 
 /** A registered command the CLI runs: every command but `--help` and the MCP tools. */
 export type Runnable = Exclude<CommandName, '--help' | McpCommand>;
@@ -174,10 +183,7 @@ export function videoMode(value: boolean | undefined): boolean {
  */
 export function traceMode(value: string | undefined): TraceMode | undefined {
   if (value === undefined || value === 'safe') return value;
-  if (value !== 'full')
-    throw new ConfigError(
-      `--trace must be safe or full, not ${JSON.stringify(value)}`,
-    );
+  if (value !== 'full') throw new ConfigError('--trace must be safe or full');
   process.stderr.write(
     'flowctl: --trace full records cookies, request bodies and page content in trace-*.zip; do not attach those traces to a bug or share them.\n',
   );

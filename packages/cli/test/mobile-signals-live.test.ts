@@ -7,9 +7,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runFlows } from '@flowctl/tapflow';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fakeTapflow,
+  junit,
   mobileProject,
   recordOf,
   type Relay,
@@ -93,8 +95,42 @@ describe('mobile run when the terminal is gone', () => {
     }).not.toThrow();
     process.emit('SIGINT');
     expect((await pending).code).toBe(2);
-    expect(
-      [process.stderr, process.stdout].map((x) => x.listenerCount('error')),
-    ).toEqual(before);
+    expect(process.stderr.listenerCount('error')).toBeGreaterThan(0);
+    expect(process.stdout.listenerCount('error')).toBeGreaterThan(0);
+    expect(() => {
+      process.stderr.emit('error', new Error('late EPIPE'));
+      process.stdout.emit('error', new Error('late EPIPE'));
+    }).not.toThrow();
+    await new Promise((ok) => setImmediate(ok));
+    await new Promise((ok) => setImmediate(ok));
+    [process.stderr, process.stdout].forEach((x, i) =>
+      expect(x.listenerCount('error')).toBeLessThanOrEqual(before[i] ?? 0),
+    );
+  });
+
+  it('puts the result-overridden notice on stderr when stdout is closed', async () => {
+    const fake = fakeTapflow({ junit: junit([['login'], ['pay']]) });
+    const closed = vi
+      .spyOn(process.stdout, 'destroyed', 'get')
+      .mockReturnValue(true);
+    const r = await run(
+      mobileProject(relay.url),
+      ['mobile', 'run', '--build', '9'],
+      {
+        tapflowBin: fake.bin,
+        tmpdir: tmp,
+        seams: {
+          runFlows: async (o) => {
+            const done = await runFlows(o);
+            process.emit('SIGTERM');
+            return done;
+          },
+        },
+      },
+    );
+    closed.mockRestore();
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('result overridden: stop signal received; exit 2');
+    expect(r.out).not.toContain('result overridden');
   });
 });
