@@ -113,7 +113,7 @@ the store now records.
 ## Adding a command
 
 Register the command in `COMMANDS` (core `trust/commands.ts`) with its `guarded` flag, then add its argument
-count and handler in `src/main.ts`, a row in `test/guard.test.ts` (it does not compile without one) and a case in
+count in `src/argv.ts` and handler in `src/handlers.ts`, a row in `test/guard.test.ts` (it does not compile without one) and a case in
 `test/cli.browser.test.ts`, which runs commands through the `cli()` helper with a test store. Business logic
 belongs in core, not here.
 
@@ -122,3 +122,9 @@ trust-narrowed `tapflow` block, take the token only from the variable the owner 
 by `main`), and call `@flowctl/tapflow`. `mobile run` uses a fresh temp report directory (kept with `--artifacts`),
 aborts the run on SIGINT or SIGTERM, and passes every string it prints through the package's masking and the CLI's
 terminal-safe escaping. See [docs/guide.md](../../docs/guide.md#running-mobile-flows).
+
+Things to know before you use them: `--artifacts` keeps the raw `junit.xml` and screenshots in a private temp
+directory that is never cleaned up, so treat it as sensitive; on a failed run the last 30 lines of Tapflow's output
+are printed with only the Tapflow token masked, so keep other secrets out of flows; `--timeout` applies to each phase
+(upload and run) when `--upload` is used; `tapflow` is found only on absolute `PATH` entries and never inside the
+repository; a flow file name with an invisible character makes the JUnit report unreadable.

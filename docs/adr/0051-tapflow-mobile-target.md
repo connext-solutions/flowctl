@@ -115,13 +115,13 @@ never released in an earlier shape, so no migration exists and an older pre-rele
    second way to say the same thing. Revisit if scope grows beyond page origins.
 Core ships the helpers for decisions 7 to 10: `tokenEnvState`, `readTokenEnv`, `openContained` and `matchFlows`. The
 CLI uses them for what it reads itself (the token, the build file, the flow list); the Tapflow package re-confines every
-path it is given and does not rely on them. The CLI calls all four: `mobile upload` uses `openContained` and `tokenEnvState`; `mobile run` uses `matchFlows` and `tokenEnvState`.
+path it is given and does not rely on them. The CLI calls three of them: `resolveTapflow` (through `mobileSettings`) and `tokenEnvState` in both commands, `openContained` in `mobile upload` and in `mobile run --upload`, and `matchFlows` in `mobile run`. `readTokenEnv` is not called: the CLI needs the reason an unusable token is refused, which only `tokenEnvState` gives.
 
 7. **Verdict (runner; implemented in `mobile run`, which expects one passed testcase per flow file).** The status comes from the exit code and the JUnit file and from nothing else. Exit `0` with a
    readable JUnit that holds at least one testcase and no failure or error element is `passed`. Exit `0` with a
    failure or error element is `failed`. Exit `0` with an unreadable JUnit, or with zero testcases, is `error`: a run
    that proved nothing is never a pass. Exit `1` is a product failure, `failed`. Exit `2`, and any other exit, is
-   `error`. Output text and screenshots are evidence and are never parsed for a verdict. No model is asked.
+   `error`, with one exception: a failure or error that a readable report states is never hidden, so it makes the run `failed` even when Tapflow exited 2, timed out, or exited 130 or 143 on its own (an abort by the caller's own signal is `cancelled`). With `mobile run` every flow file also needs its own passed testcase, matched by testcase name or `classname`; a flow whose file name another matched flow shares is matched by its path alone. Output text and screenshots are evidence and are never parsed for a verdict. No model is asked.
 8. **Process rules (runner; implemented: the token comes from `CliDeps.env`, which only `main` fills, and the child gets `childEnv` of it).** Start `tapflow` with `spawn` and an argv array, never a shell. Do not use `--`: Tapflow's
    CLI parser (`cac`) does not treat arguments after `--` as positional. Build the child's environment from an
    allowlist the caller writes, never from a copy of `process.env`. Read the token only where it is used, with

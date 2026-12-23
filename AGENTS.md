@@ -120,7 +120,7 @@ Package-specific recipes and gotchas live next to the code: [packages/core/AGENT
 
 | Change | Touch |
 |---|---|
-| New CLI command | `COMMANDS` in `core/src/trust/commands.ts` (with `guarded`) + `cli/src/main.ts` + a row in `cli/test/guard.test.ts` + `cli/test/cli.browser.test.ts` |
+| New CLI command | `COMMANDS` in `core/src/trust/commands.ts` (with `guarded`) + the handler in `cli/src/handlers.ts` (and any pre-config path in `cli/src/main.ts`) + a row in `cli/test/guard.test.ts` + `cli/test/cli.browser.test.ts` |
 | New package | `packages/<name>` with `package.json` + `tsconfig.json` (composite), `README.md`, and `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) if it has its own rules; add to root `tsconfig.json` references and `tsconfig.tests.json` paths / `vitest.config.ts` alias if tests import it by name; add it to `PACKAGE_DEPS` and `PACKAGE_NAMES` in `scripts/check-arch.mjs`; write an ADR. Only a test-only, source-only package (fixture-app) skips the tsconfig and build, see its AGENTS.md |
 
 ## Code conventions

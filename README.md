@@ -198,7 +198,7 @@ flowctl can run mobile flows through [Tapflow](https://www.tapflow.dev). You nee
 2. Allow it once on this machine: `flowctl trust add tapflow local http://192.168.1.20:4000 TAPFLOW_TOKEN`.
 3. Export the token and run: `export TAPFLOW_TOKEN=...`, then `flowctl mobile run --upload`.
 
-`flowctl mobile upload` uploads only the build and prints its id. The verdict is Tapflow's exit code and JUnit report, never a model. Details, exit codes and limits: [docs/guide.md](docs/guide.md#running-mobile-flows).
+`flowctl mobile upload` uploads only the build and prints its id. The flow files are Tapflow's own YAML format: flowctl never reads them, it only passes their paths to Tapflow. The verdict is Tapflow's exit code and JUnit report, never a model. Details, exit codes and limits: [docs/guide.md](docs/guide.md#running-mobile-flows).
 
 ## What else it can do (early)
 
