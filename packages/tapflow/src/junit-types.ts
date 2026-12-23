@@ -7,6 +7,8 @@ export type FlowStatus = 'passed' | 'failed' | 'error' | 'skipped';
 /** One flow (one `testcase`) of a JUnit report. */
 export type FlowResult = {
   readonly name: string;
+  /** The `classname` attribute: Tapflow writes the flow file path as it was given on the command line. */
+  readonly classname?: string;
   readonly status: FlowStatus;
   readonly message?: string;
   readonly durationMs?: number;

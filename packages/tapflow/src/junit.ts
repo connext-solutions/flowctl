@@ -6,7 +6,14 @@ import {
   type JunitReport,
 } from './junit-types.js';
 import { cleanText } from './clean-text.js';
-import { clean, decode, readAttrs, readTag, toCount } from './junit-scan.js';
+import {
+  clean,
+  decode,
+  exactClassname,
+  readAttrs,
+  readTag,
+  toCount,
+} from './junit-scan.js';
 
 /** A testcase name is compared as written: one that cleaning or trimming would change is refused. */
 function exactName(raw: string): string {
@@ -39,6 +46,7 @@ const RANK: Record<FlowStatus, number> = {
 type Suite = { declared: number | undefined; total: number };
 type Open = {
   name: string;
+  classname?: string;
   status: FlowStatus;
   message: string;
   durationMs?: number;
@@ -53,7 +61,7 @@ type Child = { status: FlowStatus; message: string; text: string };
  * limited to 8 KB and 64 attributes, and no regular expression runs over the document, so the work is
  * linear in the input (cap 512 KB). A DOCTYPE or entity declaration outside a comment or CDATA is refused:
  * nothing is expanded, so no XXE and no billion laughs; only the five predefined and numeric references are
- * decoded. Messages are cleaned (`cleanText`) and cut to 500 characters. A testcase name is never normalised: one that is empty, has surrounding white space, or holds a control, bidi or zero-width character (entities included) makes the report `malformed`, so it cannot be folded into the name of another flow. U+200C and U+200D are allowed: they spell real text (emoji sequences, Persian, Hindi, Malayalam). Namespace prefixes are
+ * decoded. Messages are cleaned (`cleanText`) and cut to 500 characters. A testcase name is never normalised (a `classname` follows the same rule, up to 4096 characters, and may be absent): one that is empty, has surrounding white space, or holds a control, bidi or zero-width character (entities included) makes the report `malformed`, so it cannot be folded into the name of another flow. U+200C and U+200D are allowed: they spell real text (emoji sequences, Persian, Hindi, Malayalam). Namespace prefixes are
  * ignored (`x:failure` is a failure).
  *
  * What the report may claim is checked so a tolerant reader cannot hide a failure: `tests`, `failures`,
@@ -81,9 +89,10 @@ export function parseJunitReport(xml: string): JunitReport {
   let textFrom = 0;
   const finish = (): void => {
     if (open === undefined) return;
-    const { name, status, message, durationMs } = open;
+    const { name, classname, status, message, durationMs } = open;
     flows.push({
       name,
+      ...(classname === undefined ? {} : { classname }),
       status,
       ...(message === '' ? {} : { message }),
       ...(durationMs === undefined ? {} : { durationMs }),
@@ -183,8 +192,10 @@ export function parseJunitReport(xml: string): JunitReport {
         const a = readAttrs(tag.attrs);
         const time = Number.parseFloat(a.get('time') ?? '');
         for (const suite of suites) suite.total += 1;
+        const classname = exactClassname(a.get('classname'));
         open = {
           name: exactName(a.get('name') ?? a.get('classname') ?? ''),
+          ...(classname === undefined ? {} : { classname }),
           status: 'passed',
           message: '',
           ...(Number.isFinite(time) && time >= 0

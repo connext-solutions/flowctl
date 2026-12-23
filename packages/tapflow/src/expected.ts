@@ -9,9 +9,14 @@ const LABEL_CHARS = 100;
 export const MAX_EXPECTED = 256;
 export const MAX_ALIASES = 16;
 
+/** What {@link missingFlows} reads of a passed testcase: its `name` and its `classname`. */
+export type PassedFlow = { readonly name: string; readonly classname?: string };
+
 const label = (names: readonly string[]): string => {
-  const text = cleanText(names[0] ?? '?').trim();
-  return text.length > LABEL_CHARS ? `${text.slice(0, LABEL_CHARS)}...` : text;
+  const chars = [...cleanText(names[0] ?? '?').trim()];
+  return chars.length > LABEL_CHARS
+    ? `${chars.slice(0, LABEL_CHARS).join('')}...`
+    : chars.join('');
 };
 
 /**
@@ -19,23 +24,26 @@ const label = (names: readonly string[]): string => {
  *
  * @remarks Each passed testcase satisfies at most one expected entry, and each entry needs one testcase: this
  * is a bipartite matching (augmenting paths), so a list of alternative names never takes a testcase that
- * another entry needs, and two entries with the same name need two testcases. Names are compared exactly after
- * `trim` of the expected side (testcase names are never altered; see `parseJunitReport`).
+ * another entry needs, and two entries with the same name need two testcases. A name of an entry matches a
+ * testcase when it equals the testcase's `name` or its `classname`, compared exactly after `trim` of the
+ * expected side (testcase names are never altered; see `parseJunitReport`).
  * The search is iterative (an explicit stack), and entries are capped at {@link MAX_EXPECTED} and names per
  * entry at {@link MAX_ALIASES}.
  * @throws {TapflowRunError} `invalid_input` over a cap.
- * @param passed The names of the testcases whose status is `passed`.
+ * @param passed The testcases whose status is `passed`.
  * @returns A display label (cleaned, at most 100 characters) per unmatched entry.
  */
 export function missingFlows(
   expected: readonly ExpectedFlow[],
-  passed: readonly string[],
+  passed: readonly PassedFlow[],
 ): string[] {
   const slotsOf = new Map<string, number[]>();
-  passed.forEach((name, slot) => {
-    const list = slotsOf.get(name);
-    if (list === undefined) slotsOf.set(name, [slot]);
-    else list.push(slot);
+  passed.forEach((flow, slot) => {
+    for (const key of new Set([flow.name, flow.classname ?? flow.name])) {
+      const list = slotsOf.get(key);
+      if (list === undefined) slotsOf.set(key, [slot]);
+      else list.push(slot);
+    }
   });
   if (expected.length > MAX_EXPECTED)
     throw new TapflowRunError(
@@ -54,11 +62,13 @@ export function missingFlows(
   const entries = expected.map((entry) =>
     (typeof entry === 'string' ? [entry] : [...entry]).map((n) => n.trim()),
   );
-  const free = new Map<string, number[]>();
-  for (const [name, slots] of slotsOf) free.set(name, [...slots]);
   const owner = new Map<number, number>();
-  const freeOf = (names: readonly string[]): string | undefined =>
-    names.find((name) => (free.get(name)?.length ?? 0) > 0);
+  const freeSlot = (names: readonly string[]): number | undefined => {
+    for (const name of names)
+      for (const slot of slotsOf.get(name) ?? [])
+        if (!owner.has(slot)) return slot;
+    return undefined;
+  };
   type Frame = { entry: number; name: number; slot: number; via: number };
   const place = (start: number): boolean => {
     const seen = new Set<number>();
@@ -67,9 +77,9 @@ export function missingFlows(
       const frame = stack[stack.length - 1];
       if (frame === undefined) break;
       const names = entries[frame.entry] ?? [];
-      const direct = freeOf(names);
+      const direct = freeSlot(names);
       if (direct !== undefined) {
-        frame.via = free.get(direct)?.pop() ?? -1;
+        frame.via = direct;
         for (const f of stack) owner.set(f.via, f.entry);
         return true;
       }

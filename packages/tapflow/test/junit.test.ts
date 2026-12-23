@@ -12,7 +12,7 @@ describe('parseJunit', () => {
       <testcase name="boot"><error type="DeviceError"><![CDATA[no device]]></error></testcase>
       <testcase name="later"><skipped/></testcase>`);
     expect(parseJunit(xml)).toEqual([
-      { name: 'login', status: 'passed', durationMs: 1234 },
+      { name: 'login', classname: 'flows', status: 'passed', durationMs: 1234 },
       {
         name: 'checkout',
         status: 'failed',
