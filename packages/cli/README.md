@@ -117,7 +117,7 @@ count in `src/argv.ts` and handler in `src/handlers.ts`, a row in `test/guard.te
 `test/cli.browser.test.ts`, which runs commands through the `cli()` helper with a test store. Business logic
 belongs in core, not here.
 
-`flowctl mobile upload` and `flowctl mobile run` (early, ADR 0051) are guarded and non-interactive. They read the
+`flowctl mobile upload` and `flowctl mobile run` (experimental, ADR 0051) are guarded and non-interactive. They read the
 trust-narrowed `tapflow` block, take the token only from the variable the owner granted (`CliDeps.env`, filled once
 by `main`), and call `@flowctl/tapflow`. `mobile run` uses a fresh temp report directory (kept with `--artifacts`),
 aborts the run on SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGUSR2, SIGALRM, SIGVTALRM or SIGPROF, and passes every string it prints through the package's masking and the CLI's

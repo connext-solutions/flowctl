@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. flowctl is an early preview, so open an issue (the Bug or Proposal form) before a large change.
+Thanks for helping. Please open an issue (the Bug or Proposal form) before a large change.
 
 ## Set up
 
@@ -33,7 +33,7 @@ Releases are GitHub Releases with npm tarballs (ADR 0031), published to npm too 
 `packages/mcp` to the same value in a pull request; after it merges, tag that commit on `main` and push the tag:
 
 ```bash
-git tag v0.5.0 && git push origin v0.5.0
+git tag v1.0.0 && git push origin v1.0.0
 ```
 
 The `Release` workflow packs the four packages, installs them into an empty project, runs both bins and publishes

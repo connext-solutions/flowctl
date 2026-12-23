@@ -7,7 +7,7 @@ comes from deterministic assertions plus a Playwright trace. Recorded flows repl
 - Vocabulary: [CONTEXT.md](CONTEXT.md) · Decisions: [docs/adr/README.md](docs/adr/README.md)
 - Status: phase 1 (model-free replay + CLI), phase 2a (exploration engine: System 1 client, snapshot,
   recorder, explore loop, save, heal) and the MCP server with its agent playbook (`packages/mcp`, ADR 0027) done;
-  early preview.
+  v1.0.
 
 ## High-level design
 

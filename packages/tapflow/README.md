@@ -1,7 +1,7 @@
 # @flowctl/tapflow
 
 Run mobile app tests through [Tapflow](https://www.tapflow.dev) (self-hosted relay that streams iOS
-simulators and Android emulators) from flowctl. It has no command line of its own: it is the library behind `flowctl mobile upload` and `flowctl mobile run` in `@flowctl/cli` (early, experimental), and you can call it from your own code.
+simulators and Android emulators) from flowctl. It has no command line of its own: it is the library behind `flowctl mobile upload` and `flowctl mobile run` in `@flowctl/cli` (experimental), and you can call it from your own code.
 
 | Function | Does |
 |---|---|
