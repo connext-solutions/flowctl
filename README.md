@@ -56,7 +56,7 @@ Use flowctl if you:
 - want tests that fail for real bugs, not because a model changed its mind;
 - want to run the same checks in CI for free.
 
-It is an **early preview (v0.4)**: it works and is tested, but commands may still change. Run it only on apps and
+It is **v1.0**: it works and is tested. The mobile target (Tapflow) and System 1 on Cloudflare Clef are experimental and may still change. Run it only on apps and
 environments you are allowed to change.
 
 ## How it works
@@ -190,9 +190,9 @@ The full rules are in the [guide](docs/guide.md#safety-rules).
 | **Profile** | A user you test as, with a saved login |
 | **Trust store** | This machine's record of what flowctl may do, set up with `flowctl trust init` |
 
-## Test a mobile app with Tapflow (experimental, unreleased)
+## Test a mobile app with Tapflow (experimental)
 
-flowctl can run mobile flows through [Tapflow](https://www.tapflow.dev). You need your own Tapflow relay and macOS agent; flowctl does not install them. This feature is unreleased and has not been recorded against a real relay yet.
+flowctl can run mobile flows through [Tapflow](https://www.tapflow.dev). You need your own Tapflow relay and macOS agent; flowctl does not install them. This feature is new in v1.0 and has not been recorded against a real relay yet.
 
 1. Add a `tapflow` block to `flowctl.config.yaml` (relay, `tokenEnv: TAPFLOW_TOKEN`, device, build path, flow globs; see [the guide](docs/guide.md#tapflow-mobile-target-experimental)).
 2. Allow it once on this machine: `flowctl trust add tapflow local http://192.168.1.20:4000 TAPFLOW_TOKEN`.

@@ -100,7 +100,7 @@ Plain `http` and `ws` work only for `localhost` and IPv4 literals on a private n
 
 #### Running mobile flows
 
-You need a Tapflow relay and a macOS agent of your own; flowctl does not install or start them, and it needs the `tapflow` command on your `PATH` for `mobile run`. This feature is unreleased, and no mobile demo has been recorded against a real Tapflow relay.
+You need a Tapflow relay and a macOS agent of your own; flowctl does not install or start them, and it needs the `tapflow` command on your `PATH` for `mobile run`. This feature is new in v1.0, and no mobile demo has been recorded against a real Tapflow relay.
 
 ```bash
 export TAPFLOW_TOKEN=...                       # the variable your grant names; the config never holds the token
@@ -238,7 +238,7 @@ a video cannot hide what is typed. Review a video before you share it.
 
 ## Status in detail
 
-Release: [v0.5.0](https://github.com/connext-solutions/flowctl/releases/tag/v0.5.0) (pre-release).
+Release: [v1.0.0](https://github.com/connext-solutions/flowctl/releases/tag/v1.0.0).
 
 | Area | State |
 |---|---|
