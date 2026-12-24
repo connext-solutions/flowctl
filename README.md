@@ -2,6 +2,8 @@
 
 [![flowctl MCP server](https://mcprush.com/badge/flowctl-mcp/card.svg)](https://mcprush.com/to/flowctl-mcp?ref=badge)
 
+[Website](https://connext-solutions.github.io/flowctl/)
+
 651 downloads in the last 30 days, [as counted by mcprush](https://mcprush.com/connext-solutions/flowctl-mcp).
 
 **Test your web app with an AI agent, without letting the AI decide whether the test passed.**

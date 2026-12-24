@@ -5,58 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>flowctl: web-flow tests where the AI never decides pass or fail</title>
 <meta name="description" content="A model explores your web app, checks you write in advance decide the verdict, and saved flows replay with no model.">
-<style>
-  :root { color-scheme: light dark; --fg:#1a1a1a; --bg:#fff; --muted:#5b6470; --line:#e2e5e9; --accent:#0b5fff; --code:#f4f5f7; }
-  @media (prefers-color-scheme: dark) { :root { --fg:#e8eaed; --bg:#121417; --muted:#9aa3ad; --line:#2a2f36; --accent:#6ea0ff; --code:#1c2026; } }
-  * { box-sizing: border-box; }
-  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); background:var(--bg); }
-  main { max-width:760px; margin:0 auto; padding:56px 20px 72px; }
-  h1 { font-size:2.4rem; line-height:1.2; margin:0 0 .4em; }
-  h2 { font-size:1.4rem; margin:2.2em 0 .5em; }
-  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 1.2em; }
-  a { color:var(--accent); }
-  img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
-  figcaption { color:var(--muted); font-size:.9rem; margin-top:.4em; }
-  pre { background:var(--code); padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.9rem; }
-  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-  table { border-collapse:collapse; width:100%; font-size:.95rem; }
-  th,td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; }
-  .links a { margin-right:1.2em; }
-  footer { margin-top:3em; color:var(--muted); font-size:.9rem; }
-</style>
+<link rel="canonical" href="https://connext-solutions.github.io/flowctl/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="flowctl">
+<meta property="og:title" content="flowctl: web-flow tests where the AI never decides pass or fail">
+<meta property="og:description" content="A model explores your web app, checks you write in advance decide the verdict, and saved flows replay with no model.">
+<meta property="og:url" content="https://connext-solutions.github.io/flowctl/">
+<meta property="og:image" content="https://connext-solutions.github.io/flowctl/media/replay-failed.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="flowctl: web-flow tests where the AI never decides pass or fail">
+<meta name="twitter:description" content="A model explores your web app, checks you write in advance decide the verdict, and saved flows replay with no model.">
+<meta name="twitter:image" content="https://connext-solutions.github.io/flowctl/media/replay-failed.png">
+<meta name="theme-color" content="#1b1b1f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234338ca'/%3E%3Cpath d='M9 16l5 5 9-10' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('flowctl-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<main>
-  <h1>flowctl</h1>
-  <p class="lead">Test your web app with an AI agent, without letting the AI decide whether the test passed.</p>
-  <p class="links">
-    <a href="https://github.com/connext-solutions/flowctl">GitHub</a>
-    <a href="https://github.com/connext-solutions/flowctl/blob/main/docs/guide.md">Guide</a>
-    <a href="https://mcprush.com/connext-solutions/flowctl-mcp">mcprush</a>
-  </p>
-
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="in">
+  <a class="brand" href="" aria-label="flowctl home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4338ca"/><path d="M9 16l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>flowctl</a>
+  <nav aria-label="Primary">
+    <a href="get-started/introduction.html">Docs</a>
+    <a class="opt" href="https://github.com/connext-solutions/flowctl/blob/main/docs/guide.md">Guide</a>
+    <a class="opt" href="https://github.com/connext-solutions/flowctl/releases">Releases</a>
+  </nav>
+  <a class="ibtn" href="https://github.com/connext-solutions/flowctl" aria-label="flowctl on GitHub"><svg class="fill" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+  <button class="ibtn" id="theme" type="button" aria-label="Toggle light and dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button>
+  
+</div></header>
+<main id="main">
+<section class="hero" id="top">
+  <h1><span>flowctl</span></h1>
+  <p class="tag">Test your web app with an AI agent, without letting the AI decide pass or fail.</p>
+  <p class="text">A fast model finds the way through your app. Checks you write in advance decide the verdict. Saved tests replay with no AI: fast, free and the same every time, on your machine or in CI.</p>
+  <div class="actions">
+    <a class="btn pri" href="get-started/introduction.html">Get started</a>
+    <a class="btn alt" href="get-started/teammates.html">For teammates</a>
+    <a class="btn" href="https://github.com/connext-solutions/flowctl"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+  </div>
+</section>
+<section class="features" aria-label="Highlights">
+  <div class="feat"><h2>The AI never decides</h2><p>Checks you write in advance give the verdict. If the model says "done" but a check fails, the test fails.</p></div>
+  <div class="feat"><h2>Replay with no AI</h2><p>A passing test is saved as a YAML file and replays with no model, in a few seconds each.</p></div>
+  <div class="feat"><h2>Evidence on every run</h2><p>A screenshot, network and console logs and a Playwright trace, with passwords and secrets hidden.</p></div>
+  <div class="feat"><h2>Open source</h2><p>Apache-2.0, v1.0. Install with <code>npm install --save-dev @flowctl/cli</code>. Mobile through Tapflow is experimental.</p></div>
+</section>
+<section class="demo" aria-label="Demo">
   <figure>
-    <img src="media/replay-demo.gif" alt="A saved test replays with no AI on an app with a planted bug; the screen says the request was approved, but flowctl fails the test because the request sent type OT instead of LEAVE.">
+    <img src="media/replay-demo.gif" width="800" height="500" loading="lazy" decoding="async" alt="A saved test replays with no AI on an app with a planted bug; the screen says the request was approved, but flowctl fails the test because the request sent type OT instead of LEAVE.">
     <figcaption>A saved test replaying with no AI, first on an app with a planted bug, then on the fixed app. <a href="media/replay-demo.mp4">MP4</a></figcaption>
   </figure>
-
-  <h2>Two jobs, split</h2>
-  <p><strong>A fast AI model finds the way through your app</strong>: which buttons to click, what to type.</p>
-  <p><strong>Checks you write in advance decide pass or fail</strong>: "this request returns 201", "this text is on the page", "the URL ends with <code>/approvals</code>". The AI never gets a vote.</p>
-  <p>Once a test passes, flowctl saves it as a small YAML file. From then on it replays with no AI: fast, free and the same every time, on your machine or in CI.</p>
-
-  <h2>What a failure looks like</h2>
-  <p>Every step worked and the page said the request was approved. The app sent the wrong data: <code>"type":"OT"</code> instead of <code>"LEAVE"</code>. A check on the network request caught it.</p>
-  <img src="media/replay-failed.png" alt="Terminal output: the requestBody check failed and shows the body that was actually sent, with type OT; 0 passed, 1 failed">
-
-  <h2>Install in a coding agent</h2>
-  <p>Needs Node 22.12 or newer. For Claude Code:</p>
-  <pre><code>claude mcp add --scope user flowctl-mcp -- npx -y @flowctl/mcp --config &lt;flowctl.config.yaml&gt;</code></pre>
-  <p>The <a href="https://github.com/connext-solutions/flowctl#quick-start">README</a> covers the CLI and the config file.</p>
-
-  <p>flowctl is an early preview (v0.4): it works and is tested, but commands may still change. Run it only on apps and environments you are allowed to change.</p>
-
-  <footer>Apache-2.0. <a href="https://github.com/connext-solutions/flowctl">connext-solutions/flowctl</a></footer>
+</section>
 </main>
+<footer class="foot">
+  <p>Released under the <a href="https://github.com/connext-solutions/flowctl/blob/main/LICENSE">Apache-2.0 License</a>.</p>
+  <p><a href="https://github.com/connext-solutions/flowctl">connext-solutions/flowctl</a> · <a href="https://github.com/connext-solutions/flowctl/blob/main/docs/guide.md">Guide</a> · <a href="https://mcprush.com/connext-solutions/flowctl-mcp">mcprush</a></p>
+</footer>
+<script src="assets/site.js"></script>
 </body>
 </html>
