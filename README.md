@@ -192,7 +192,7 @@ The full rules are in the [guide](docs/guide.md#safety-rules).
 
 ## Test a mobile app with Tapflow (experimental)
 
-flowctl can run mobile flows through [Tapflow](https://www.tapflow.dev). You need your own Tapflow relay and macOS agent; flowctl does not install them. This feature is new in v1.0 and has not been recorded against a real relay yet.
+flowctl can run mobile flows through [Tapflow](https://www.tapflow.dev). You need your own Tapflow relay and macOS agent; flowctl does not install them. This feature is new in v1.0. It has passed one real run: Tapflow 0.37.0 with a local relay and an iOS simulator, one flow that launches an app. Android, a remote relay, failing flows through flowctl and longer flows are not verified yet.
 
 1. Add a `tapflow` block to `flowctl.config.yaml` (relay, `tokenEnv: TAPFLOW_TOKEN`, device, build path, flow globs; see [the guide](docs/guide.md#tapflow-mobile-target-experimental)).
 2. Allow it once on this machine: `flowctl trust add tapflow local http://192.168.1.20:4000 TAPFLOW_TOKEN`.

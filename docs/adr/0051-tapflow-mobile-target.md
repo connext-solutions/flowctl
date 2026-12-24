@@ -27,8 +27,10 @@ Facts that shape the design:
 
 Decisions 1 to 6 are implemented in `core` and the CLI. Decisions 7 to 10 are implemented in the `@flowctl/tapflow`
 package and wired in the CLI by `flowctl mobile upload` and `flowctl mobile run`. The status stays `proposed`: the owner
-decides when it becomes `active`. Not yet verified: nothing has run against a real Tapflow relay or binary, so the
-report shape (testcase names, `classname`), the exit codes and the build id format rest on Tapflow's source and
+decides when it becomes `active`. Verified once (December 2026, Tapflow 0.37.0, a local relay and an iOS simulator, one
+flow with a `launchApp` step): `classname` was exactly the flow path flowctl passed, the build id was a whole number, and
+the run passed with exit 0. Still not verified: Android, a remote relay, a failing flow through flowctl, `--parallel`
+and other Tapflow versions, so the rest of the report shape and the exit codes rest on Tapflow's source and
 documentation, and `tapflow flow run` is experimental upstream. The store section was
 never released in an earlier shape, so no migration exists and an older pre-release shape is not supported.
 
